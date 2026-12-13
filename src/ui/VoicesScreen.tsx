@@ -3,20 +3,25 @@ import {
   addPronunciation, deletePronunciation, getShow, listLinesForShow, listPronunciations, updateCharacter, updateShow,
 } from '../db/repo';
 import type { Character, Line, Pronunciation, Show } from '../db/schema';
-import { buildJob, DEFAULT_SHOW_STYLE, ensureVoices, saveAudio, synthesizeJob } from '../voice/generate';
-import { OPENAI_VOICES } from '../voice/openai';
+import {
+  buildJob, DEFAULT_SHOW_STYLE, ensureVoices, estimateCostUsd, generateAll, saveAudio, showJobs, synthesizeJob, type SpeechJob,
+} from '../voice/generate';
+import { VOICE_NOTES, voicesFor } from '../voice/openai';
 import { applyVoicesFromImport, validateImport } from '../import/importScript';
 
-/** Rough guide shown next to each voice in the picker. */
-const VOICE_LABELS: Record<string, string> = {
-  alloy: 'neutral', ash: 'male', ballad: 'male', cedar: 'male', coral: 'female', echo: 'male', fable: 'male',
-  marin: 'female', nova: 'female, young', onyx: 'male, deep', sage: 'female', shimmer: 'female, bright', verse: 'male',
-};
+type Gender = NonNullable<Character['gender']>;
+const GENDERS: { id: Gender; label: string }[] = [
+  { id: 'female', label: 'Female' }, { id: 'male', label: 'Male' }, { id: 'group', label: 'Group' },
+];
 
-/** Voice setup: a voice and style per character, a style for the whole show, and pronunciation fixes. */
+/**
+ * Casting review: every character with their gender, voice, style and line count. Nothing is
+ * generated here until the user taps Generate at the bottom; Preview costs about a cent.
+ */
 export function VoicesScreen({ showId }: { showId: string }) {
   const [show, setShow] = useState<Show | null>(null);
   const [chars, setChars] = useState<Character[]>([]);
+  const [counts, setCounts] = useState<Map<string, number>>(new Map());
   const [lines, setLines] = useState<Line[]>([]);
   const [prons, setProns] = useState<Pronunciation[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -24,28 +29,38 @@ export function VoicesScreen({ showId }: { showId: string }) {
   const [notice, setNotice] = useState('');
   const [word, setWord] = useState('');
   const [respell, setRespell] = useState('');
+  const [pending, setPending] = useState<{ jobs: SpeechJob[]; ready: number } | null>(null);
+  const [gen, setGen] = useState<{ done: number; total: number } | null>(null);
 
   const refresh = async () => {
     const s = (await getShow(showId)) ?? null;
     setShow(s);
     const all = await listLinesForShow(showId);
-    all.sort((a, b) => a.order - b.order);
     setLines(all);
-    const counts = new Map<string, number>();
-    for (const l of all) for (const c of l.characterIds) counts.set(c, (counts.get(c) ?? 0) + 1);
-    const cs = await ensureVoices(showId, counts, all);
-    setChars(cs.filter((c) => !c.isMe && counts.get(c.id)).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0)));
+    const c = new Map<string, number>();
+    for (const l of all) for (const id of l.characterIds) c.set(id, (c.get(id) ?? 0) + 1);
+    setCounts(c);
+    const cs = await ensureVoices(showId, c, all);
+    setChars(cs.filter((x) => !x.isMe && c.get(x.id)).sort((a, b) => (c.get(b.id) ?? 0) - (c.get(a.id) ?? 0)));
     setProns(await listPronunciations(showId));
+    if (s) setPending(await showJobs(s));
   };
   useEffect(() => { void refresh(); }, [showId]);
 
   if (!show) return <p class="muted">Loading…</p>;
 
-  const countFor = (c: Character) => lines.filter((l) => l.characterIds.includes(c.id)).length;
+  const replace = (next: Character) => setChars((cs) => cs.map((x) => (x.id === next.id ? next : x)));
 
   const setVoice = async (c: Character, patch: Partial<NonNullable<Character['voice']>>) => {
-    const next = await updateCharacter(c.id, { voice: { ...c.voice!, ...patch } });
-    setChars((cs) => cs.map((x) => (x.id === c.id ? next : x)));
+    replace(await updateCharacter(c.id, { voice: { ...c.voice!, ...patch } }));
+    setPending(await showJobs(show));
+  };
+
+  const setGender = async (c: Character, gender: Gender) => {
+    const allowed = voicesFor(gender);
+    const voice = c.voice && allowed.includes(c.voice.voice) ? c.voice : { ...c.voice!, voice: allowed[0] };
+    replace(await updateCharacter(c.id, { gender, voice }));
+    setPending(await showJobs(show));
   };
 
   const preview = async (c: Character) => {
@@ -58,8 +73,7 @@ export function VoicesScreen({ showId }: { showId: string }) {
       const job = (await buildJob(sample, c, show, prons))!;
       const blob = await synthesizeJob(job);
       await saveAudio(job, blob);
-      const audio = new Audio(URL.createObjectURL(blob));
-      await audio.play();
+      await new Audio(URL.createObjectURL(blob)).play();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -67,52 +81,83 @@ export function VoicesScreen({ showId }: { showId: string }) {
     }
   };
 
+  const generateShow = async () => {
+    if (!pending?.jobs.length) return;
+    setError('');
+    await updateShow(show.id, { castingReviewedAt: Date.now() });
+    setGen({ done: 0, total: pending.jobs.length });
+    try {
+      await generateAll(pending.jobs, (done, total) => setGen({ done, total }));
+      setNotice('All voices generated. Rehearsal now works offline.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setGen(null);
+    await refresh();
+  };
+
+  const approve = async () => {
+    setShow(await updateShow(show.id, { castingReviewedAt: Date.now() }));
+    setNotice('Casting saved. Each scene will ask before generating its voices.');
+  };
+
   return (
-    <section>
+    <section class="player">
       <p><a href={`#/show/${encodeURIComponent(showId)}`}>← {show.title}</a></p>
-      <h1>Voices</h1>
+      <h1>Casting</h1>
+      <p class="muted">Check each character's voice before anything is generated. Preview plays one of their lines (about a cent). Nothing else costs money until you tap Generate.</p>
       {error && <p class="error">{error}</p>}
+      {notice && <p role="status" class="banner">{notice}</p>}
 
-      <h2>Style for the whole show</h2>
-      <textarea rows={3} value={show.voiceStyle ?? DEFAULT_SHOW_STYLE}
-        onChange={async (e) => setShow(await updateShow(show.id, { voiceStyle: e.currentTarget.value }))} />
-      <p class="muted small">Added to every character's voice. Changing it means lines are generated again.</p>
-
-      <h2>Characters</h2>
-      <label class="button secondaryb">Use the voices from a script file<input type="file" hidden onChange={async (e) => {
+      <label class="button secondaryb">Reset voices from a script file<input type="file" hidden onChange={async (e) => {
         const input = e.currentTarget as HTMLInputElement;
         const file = input.files?.[0];
         input.value = '';
         if (!file) return;
         try {
           const n = await applyVoicesFromImport(showId, validateImport(JSON.parse(await file.text())));
-          setError(''); setNotice(`Updated ${n} voices.`);
+          setError(''); setNotice(`Updated ${n} voices from ${file.name}.`);
           await refresh();
         } catch (err) { setError(`Couldn't use that file: ${(err as Error).message}`); }
       }} /></label>
-      {notice && <p role="status">{notice}</p>}
-      <p class="muted small">Preview plays one of their lines (about a cent). Style is plain English, such as "gruff older man, slow".</p>
+
       <ul class="list">
-        {chars.map((c) => (
-          <li key={c.id} class="voicecard">
-            <div class="row spread0">
-              <strong>{c.name}</strong>
-              <span class="muted small">{countFor(c)} lines</span>
-            </div>
-            <div class="row">
-              <select value={c.voice?.voice} onChange={(e) => setVoice(c, { voice: e.currentTarget.value })}>
-                {OPENAI_VOICES.map((v) => <option value={v}>{v} ({VOICE_LABELS[v] ?? ''})</option>)}
-              </select>
-              <button class="secondary" disabled={busy === c.id} onClick={() => preview(c)}>{busy === c.id ? '…' : '▶ Preview'}</button>
-            </div>
-            <input value={c.voice?.instructions ?? ''} placeholder="Style, e.g. hearty woman about fifty, dry humour"
-              onChange={(e) => setVoice(c, { instructions: e.currentTarget.value })} />
-          </li>
-        ))}
+        {chars.map((c) => {
+          const allowed = voicesFor(c.gender);
+          const options = c.voice && !allowed.includes(c.voice.voice) ? [c.voice.voice, ...allowed] : allowed;
+          return (
+            <li key={c.id} class="voicecard">
+              <div class="row spread0">
+                <strong>{c.name}</strong>
+                <span class="muted small">{counts.get(c.id) ?? 0} lines</span>
+              </div>
+              <div class="chips">
+                {GENDERS.map((g) => (
+                  <button type="button" class={c.gender === g.id ? 'chip on' : 'chip'} onClick={() => setGender(c, g.id)}>{g.label}</button>
+                ))}
+              </div>
+              <label class="small muted">Voice
+                <select value={c.voice?.voice} onChange={(e) => setVoice(c, { voice: e.currentTarget.value })}>
+                  {options.map((v) => <option value={v}>{v} ({VOICE_NOTES[v] ?? ''})</option>)}
+                </select>
+              </label>
+              <label class="small muted">Style
+                <textarea rows={2} value={c.voice?.instructions ?? ''} placeholder="e.g. hearty woman about fifty, dry humour"
+                  onChange={(e) => setVoice(c, { instructions: e.currentTarget.value })} />
+              </label>
+              <button class="secondary" disabled={busy === c.id} onClick={() => preview(c)}>{busy === c.id ? 'Playing…' : '▶ Preview a line'}</button>
+            </li>
+          );
+        })}
       </ul>
 
+      <h2>Style for the whole show</h2>
+      <textarea rows={3} value={show.voiceStyle ?? DEFAULT_SHOW_STYLE}
+        onChange={async (e) => { setShow(await updateShow(show.id, { voiceStyle: e.currentTarget.value })); setPending(await showJobs(show)); }} />
+      <p class="muted small">Added to every character's voice, for accent and period.</p>
+
       <h2>Pronunciation fixes</h2>
-      <p class="muted small">If a voice says a word wrong, spell it how it should sound. Every line with that word is regenerated.</p>
+      <p class="muted small">If a voice says a word wrong, spell it how it should sound. Lines with that word are made again next time you generate.</p>
       <ul class="list">
         {prons.map((p) => (
           <li key={p.id} class="row spread0 pad">
@@ -132,6 +177,22 @@ export function VoicesScreen({ showId }: { showId: string }) {
         <input value={respell} onInput={(e) => setRespell(e.currentTarget.value)} placeholder="Say it as, e.g. pur-tee" />
         <button type="submit">Add</button>
       </form>
+
+      <div class="controls">
+        {gen ? (
+          <div>Generating… {gen.done} of {gen.total}<progress max={gen.total} value={gen.done} /></div>
+        ) : pending && pending.jobs.length ? (
+          <>
+            <div class="small center">{pending.jobs.length} lines to generate for the whole show, about ${Math.max(0.01, estimateCostUsd(pending.jobs)).toFixed(2)}{pending.ready ? `. ${pending.ready} already done.` : '.'}</div>
+            <div class="row">
+              <button onClick={generateShow}>Happy with these: generate all</button>
+              <button class="secondary" onClick={approve}>Save, generate per scene</button>
+            </div>
+          </>
+        ) : pending ? (
+          <div class="small center">All voices are generated.</div>
+        ) : null}
+      </div>
     </section>
   );
 }

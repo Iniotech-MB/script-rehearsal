@@ -62,7 +62,7 @@ export function ShowScreen({ id }: { id: string }) {
 
       {scenes.length > 0 && (
         <div class="row">
-          <a class="button" href={`#/voices/${encodeURIComponent(show.id)}`}>🎙 Voices</a>
+          <a class="button" href={`#/voices/${encodeURIComponent(show.id)}`}>🎙 Casting (voices)</a>
         </div>
       )}
       {scenes.length > 0 && !show.myCharacterIds.length && (

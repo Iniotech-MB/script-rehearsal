@@ -59,3 +59,18 @@ export function providerFor(id: VoiceSettings['provider']): VoiceProvider {
   if (id === 'openai') return openAIProvider;
   throw new Error(`Voice provider ${id} is not available yet.`);
 }
+
+export const VOICE_GENDER: Record<string, 'female' | 'male' | 'neutral'> = {
+  alloy: 'neutral', ash: 'male', ballad: 'male', cedar: 'male', coral: 'female', echo: 'male', fable: 'male',
+  marin: 'female', nova: 'female', onyx: 'male', sage: 'female', shimmer: 'female', verse: 'male',
+};
+export const VOICE_NOTES: Record<string, string> = {
+  alloy: 'neutral, even', ash: 'male, clear', ballad: 'male, soft, expressive', cedar: 'male, warm, natural',
+  coral: 'female, warm', echo: 'male, light', fable: 'male, storyteller', marin: 'female, natural',
+  nova: 'female, young, bright', onyx: 'male, deep', sage: 'female, calm, mature', shimmer: 'female, bright',
+  verse: 'male, lively',
+};
+export function voicesFor(gender?: 'female' | 'male' | 'group'): string[] {
+  if (!gender || gender === 'group') return OPENAI_VOICES;
+  return OPENAI_VOICES.filter((v) => VOICE_GENDER[v] === gender || VOICE_GENDER[v] === 'neutral');
+}

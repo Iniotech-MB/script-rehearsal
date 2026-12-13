@@ -90,3 +90,8 @@ select, textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border:
 details summary { margin: 16px 0 8px; cursor: pointer; }
 a.button { text-decoration: none; }
 .button.secondaryb { background: #3a3746; color: var(--text); margin-bottom: 10px; }
+.center { text-align: center; }
+.voicecard label { display: grid; gap: 4px; }
+.controls progress { width: 100%; }
+.list li.voicecard > label { display: grid; gap: 4px; padding: 0; color: var(--muted); }
+.voicecard select, .voicecard textarea { width: 100%; }

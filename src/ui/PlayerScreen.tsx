@@ -198,14 +198,23 @@ export function PlayerScreen({ sceneId }: { sceneId: string }) {
           {gen ? (
             <>Generating voices… {gen.done} of {gen.total}<progress max={gen.total} value={gen.done} /></>
           ) : (
+            !show.castingReviewedAt ? (
+              <>
+                Before the first voices are made, check who sounds like what.
+                <div class="row" style={{ marginTop: '8px' }}>
+                  <a class="button" href={`#/voices/${encodeURIComponent(show.id)}`}>🎙 Review casting</a>
+                </div>
+              </>
+            ) : (
             <>
-              {jobs.length} of the other characters' lines need voices
-              {ready ? ` (${ready} ready)` : ''}. Cost about ${Math.max(0.01, estimateCostUsd(jobs)).toFixed(2)}.
+              {jobs.length} of the other characters' lines in this scene need voices
+              {ready ? ` (${ready} ready)` : ''}, about ${Math.max(0.01, estimateCostUsd(jobs)).toFixed(2)}.
               <div class="row" style={{ marginTop: '8px' }}>
-                <button onClick={generate}>Generate voices</button>
-                <a href={`#/voices/${encodeURIComponent(show.id)}`}>Choose voices first</a>
+                <button onClick={generate}>Generate this scene</button>
+                <a href={`#/voices/${encodeURIComponent(show.id)}`}>Casting</a>
               </div>
             </>
+            )
           )}
         </div>
       )}

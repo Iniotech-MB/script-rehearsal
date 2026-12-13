@@ -2,7 +2,7 @@ import { getDB } from '../db/db';
 import { newId } from '../lib/ids';
 import { normaliseText, textHash } from '../lib/hash';
 import type { Character, Line, Scene, Show } from '../db/schema';
-import { OPENAI_TTS_MODEL } from '../voice/openai';
+import { OPENAI_TTS_MODEL, VOICE_GENDER } from '../voice/openai';
 import { IMPORT_FORMAT, type ScriptImport } from './parseText';
 
 export function validateImport(data: unknown): ScriptImport {
@@ -93,8 +93,10 @@ export async function applyVoicesFromImport(showId: string, data: ScriptImport):
   for (const ch of chars) {
     const v = byName.get(ch.name.toLowerCase())?.voice;
     if (!v) continue;
+    const vg = VOICE_GENDER[v.voice];
     await tx.store.put({
       ...ch, updatedAt: Date.now(),
+      gender: ch.gender === 'group' ? 'group' : vg === 'neutral' ? ch.gender : vg,
       voice: { provider: 'openai', model: OPENAI_TTS_MODEL, voice: v.voice, instructions: v.instructions },
     });
     changed++;

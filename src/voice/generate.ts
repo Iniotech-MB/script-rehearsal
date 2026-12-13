@@ -2,7 +2,7 @@ import { getDB } from '../db/db';
 import { getSetting, listCharacters, listPronunciations, SETTING_KEYS, updateCharacter } from '../db/repo';
 import { applyPronunciations, audioCacheKey } from '../lib/hash';
 import type { AudioCache, Character, Line, Pronunciation, Show, VoiceSettings } from '../db/schema';
-import { OPENAI_TTS_MODEL, OPENAI_VOICES, providerFor } from './openai';
+import { OPENAI_TTS_MODEL, OPENAI_VOICES, providerFor, VOICE_GENDER } from './openai';
 
 export const DEFAULT_SHOW_STYLE =
   'Natural, warm stage delivery in an early-1900s Oklahoma Territory rural American accent. Relaxed and conversational, never robotic.';
@@ -54,13 +54,28 @@ export async function ensureVoices(showId: string, lineCounts: Map<string, numbe
     const voice = group ? 'alloy' : leastUsed(g === 'f' ? FEMALE_VOICES : g === 'm' ? MALE_VOICES : OPENAI_VOICES);
     used.set(voice, (used.get(voice) ?? 0) + 1);
     await updateCharacter(c.id, {
+      gender: group ? 'group' : g === 'f' ? 'female' : g === 'm' ? 'male' : undefined,
       voice: {
         provider: 'openai', model: OPENAI_TTS_MODEL, voice,
         instructions: group ? 'Several people speaking together, energetic.' : '',
       },
     });
   }
-  return listCharacters(showId);
+  // Characters cast before genders existed: infer from their voice.
+  const out = await listCharacters(showId);
+  for (const c of out) {
+    if (c.gender || c.isMe || !c.voice) continue;
+    const vg = VOICE_GENDER[c.voice.voice];
+    const gender = GROUP_NAMES.test(c.name) ? 'group' : vg === 'neutral' ? undefined : vg;
+    if (gender) Object.assign(c, await updateCharacter(c.id, { gender }));
+  }
+  return out;
+}
+
+/** Everything still to generate across the whole show. */
+export async function showJobs(show: Show): Promise<{ jobs: SpeechJob[]; ready: number }> {
+  const { listLinesForShow } = await import('../db/repo');
+  return jobsFor(show, await listLinesForShow(show.id));
 }
 
 /** Song lyrics are printed in capitals; TTS reads capitals as shouting, so soften them. */

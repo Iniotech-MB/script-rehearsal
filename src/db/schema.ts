@@ -27,6 +27,8 @@ export interface Show extends Stamped {
   speakingRateWpm?: number;
   /** Style instructions added to every character's voice (accent, period). */
   voiceStyle?: string;
+  /** Set when the user has reviewed the casting on the Voices page. */
+  castingReviewedAt?: number;
 }
 
 export type VoiceProviderId = 'openai' | 'elevenlabs';
@@ -48,6 +50,8 @@ export interface Character extends Stamped {
   /** Other names the PDF uses for this character (e.g. "CURLY", "CURLEY"). Helps re-imports. */
   aliases: string[];
   voice: VoiceSettings | null;
+  /** For casting: narrows the voice choices. 'group' is several people at once. */
+  gender?: 'female' | 'male' | 'group';
   isMe: boolean;
 }
 
