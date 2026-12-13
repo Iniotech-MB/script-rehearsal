@@ -89,3 +89,4 @@ select, textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border:
 .banner progress { width: 100%; margin-top: 6px; }
 details summary { margin: 16px 0 8px; cursor: pointer; }
 a.button { text-decoration: none; }
+.button.secondaryb { background: #3a3746; color: var(--text); margin-bottom: 10px; }

@@ -5,6 +5,13 @@ import {
 import type { Character, Line, Pronunciation, Show } from '../db/schema';
 import { buildJob, DEFAULT_SHOW_STYLE, ensureVoices, saveAudio, synthesizeJob } from '../voice/generate';
 import { OPENAI_VOICES } from '../voice/openai';
+import { applyVoicesFromImport, validateImport } from '../import/importScript';
+
+/** Rough guide shown next to each voice in the picker. */
+const VOICE_LABELS: Record<string, string> = {
+  alloy: 'neutral', ash: 'male', ballad: 'male', cedar: 'male', coral: 'female', echo: 'male', fable: 'male',
+  marin: 'female', nova: 'female, young', onyx: 'male, deep', sage: 'female', shimmer: 'female, bright', verse: 'male',
+};
 
 /** Voice setup: a voice and style per character, a style for the whole show, and pronunciation fixes. */
 export function VoicesScreen({ showId }: { showId: string }) {
@@ -14,6 +21,7 @@ export function VoicesScreen({ showId }: { showId: string }) {
   const [prons, setProns] = useState<Pronunciation[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [word, setWord] = useState('');
   const [respell, setRespell] = useState('');
 
@@ -71,6 +79,18 @@ export function VoicesScreen({ showId }: { showId: string }) {
       <p class="muted small">Added to every character's voice. Changing it means lines are generated again.</p>
 
       <h2>Characters</h2>
+      <label class="button secondaryb">Use the voices from a script file<input type="file" hidden onChange={async (e) => {
+        const input = e.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file) return;
+        try {
+          const n = await applyVoicesFromImport(showId, validateImport(JSON.parse(await file.text())));
+          setError(''); setNotice(`Updated ${n} voices.`);
+          await refresh();
+        } catch (err) { setError(`Couldn't use that file: ${(err as Error).message}`); }
+      }} /></label>
+      {notice && <p role="status">{notice}</p>}
       <p class="muted small">Preview plays one of their lines (about a cent). Style is plain English, such as "gruff older man, slow".</p>
       <ul class="list">
         {chars.map((c) => (
@@ -81,7 +101,7 @@ export function VoicesScreen({ showId }: { showId: string }) {
             </div>
             <div class="row">
               <select value={c.voice?.voice} onChange={(e) => setVoice(c, { voice: e.currentTarget.value })}>
-                {OPENAI_VOICES.map((v) => <option value={v}>{v}</option>)}
+                {OPENAI_VOICES.map((v) => <option value={v}>{v} ({VOICE_LABELS[v] ?? ''})</option>)}
               </select>
               <button class="secondary" disabled={busy === c.id} onClick={() => preview(c)}>{busy === c.id ? '…' : '▶ Preview'}</button>
             </div>

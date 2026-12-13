@@ -79,3 +79,26 @@ export async function importScriptAsNewShow(data: ScriptImport, into?: Show): Pr
   await tx.done;
   return show;
 }
+
+/**
+ * Copies the suggested voices from an import file onto an existing show's characters,
+ * matched by name. Lines whose voice changes get new audio next time they're generated.
+ */
+export async function applyVoicesFromImport(showId: string, data: ScriptImport): Promise<number> {
+  const db = await getDB();
+  const chars = await db.getAllFromIndex('characters', 'byShow', showId);
+  const byName = new Map(data.characters.map((c) => [c.name.toLowerCase(), c]));
+  let changed = 0;
+  const tx = db.transaction('characters', 'readwrite');
+  for (const ch of chars) {
+    const v = byName.get(ch.name.toLowerCase())?.voice;
+    if (!v) continue;
+    await tx.store.put({
+      ...ch, updatedAt: Date.now(),
+      voice: { provider: 'openai', model: OPENAI_TTS_MODEL, voice: v.voice, instructions: v.instructions },
+    });
+    changed++;
+  }
+  await tx.done;
+  return changed;
+}

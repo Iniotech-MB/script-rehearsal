@@ -43,3 +43,14 @@ it('imports into an existing empty show, reusing hand-added characters', async (
   const [scene] = await listScenes(show.id);
   expect((await listLines(scene.id))[0].characterIds).toEqual([curly.id]);
 });
+
+it('applies suggested voices from a file to an existing show', async () => {
+  const { applyVoicesFromImport } = await import('../src/import/importScript');
+  const base = { format: 'script-rehearsal-import', version: 1, title: 'X',
+    scenes: [{ act: 1, number: 1, title: 'S', lines: [{ speakers: ['Ado Annie'], type: 'dialogue', text: 'Hi' }] }] };
+  const show = await importScriptAsNewShow(validateImport({ ...base, characters: [{ name: 'Ado Annie', aliases: [] }] }));
+  const n = await applyVoicesFromImport(show.id, validateImport({ ...base,
+    characters: [{ name: 'Ado Annie', aliases: [], voice: { voice: 'shimmer', instructions: 'bubbly' } }] }));
+  expect(n).toBe(1);
+  expect((await listCharacters(show.id))[0].voice?.voice).toBe('shimmer');
+});
