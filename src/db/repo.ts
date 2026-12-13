@@ -227,6 +227,14 @@ export async function addPronunciation(showId: ID, word: string, respelling: str
   return p;
 }
 
+export async function deletePronunciation(id: ID): Promise<void> {
+  await (await getDB()).delete('pronunciations', id);
+}
+
+export async function listLinesForShow(showId: ID): Promise<Line[]> {
+  return (await getDB()).getAllFromIndex('lines', 'byShow', showId);
+}
+
 export async function listPronunciations(showId: ID): Promise<Pronunciation[]> {
   return (await getDB()).getAllFromIndex('pronunciations', 'byShow', showId);
 }

@@ -60,7 +60,16 @@ export function ShowScreen({ id }: { id: string }) {
       <h1>{show.title}</h1>
       <p class="muted">{scenes.length} scenes · {chars.length} characters</p>
 
+      {scenes.length > 0 && (
+        <div class="row">
+          <a class="button" href={`#/voices/${encodeURIComponent(show.id)}`}>🎙 Voices</a>
+        </div>
+      )}
+      {scenes.length > 0 && !show.myCharacterIds.length && (
+        <p class="banner">First tick your part under Characters below, then tap a scene to rehearse it.</p>
+      )}
       <h2>Scenes</h2>
+      {scenes.length > 0 && <p class="muted small">Tap a scene to rehearse it. Edit fixes the script.</p>}
       {scenes.length === 0 ? (
         <div>
           <p>This show has no script yet. Import the script file and its scenes and characters will appear here.</p>
@@ -75,13 +84,14 @@ export function ShowScreen({ id }: { id: string }) {
           {scenes.map((s) => {
             const st = stats[s.id];
             return (
-              <li key={s.id}>
-                <a href={`#/scene/${encodeURIComponent(s.id)}`}>
-                  {s.title}
+              <li key={s.id} class="scenerow">
+                <a href={`#/play/${encodeURIComponent(s.id)}`}>
+                  ▶ {s.title}
                   <div class="muted small">
                     {st?.lines ?? 0} lines{st?.mine ? ` · ${st.mine} mine` : ''}{st?.flagged ? ` · ⚠ ${st.flagged} to check` : ''}
                   </div>
                 </a>
+                <a class="edit" href={`#/scene/${encodeURIComponent(s.id)}`}>Edit</a>
               </li>
             );
           })}

@@ -35,6 +35,7 @@ export function SceneScreen({ id }: { id: string }) {
     <section>
       <p><a href={`#/show/${encodeURIComponent(scene.showId)}`}>← Show</a></p>
       <h1>{scene.title}</h1>
+      <p><a class="button" href={`#/play/${encodeURIComponent(id)}`}>▶ Rehearse this scene</a></p>
       <p class="muted">{lines.length} lines{flaggedCount ? ` · ${flaggedCount} to check` : ''}. Tap a line to correct it.</p>
       {flaggedCount > 0 && (
         <label class="check"><input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.currentTarget.checked)} /> Only lines to check</label>

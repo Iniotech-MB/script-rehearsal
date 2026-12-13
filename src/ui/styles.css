@@ -64,3 +64,28 @@ select, textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border:
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: #3a3746; color: var(--text); padding: 6px 10px; font-weight: 500; font-size: 0.85rem; }
 .chip.on { background: var(--accent); color: #1b1a22; }
+.error { color: #ff8a7a; }
+.pad { padding: 10px 14px; }
+.spread0 { justify-content: space-between; }
+.voicecard { padding: 12px 14px; display: grid; gap: 8px; }
+.voicecard select { width: auto; flex: 1; }
+.scenerow { display: flex; align-items: stretch; }
+.scenerow > a:first-child { flex: 1; }
+.scenerow .edit { padding: 14px 16px; color: var(--muted); text-decoration: none; align-self: center; }
+.modes { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+.ln.current { outline: 2px solid var(--accent); background: #312e3c; }
+.ln-stage_direction.current { outline-color: #555; }
+.hiddenline { color: var(--muted); letter-spacing: 0.02em; }
+.waitbar { height: 4px; background: #3a3746; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.waitbar > div { height: 100%; background: var(--accent); width: 0; animation: fill linear forwards; }
+@keyframes fill { from { width: 0; } to { width: 100%; } }
+.player { padding-bottom: 150px; }
+.controls {
+  position: fixed; left: 0; right: 0; bottom: 0; background: #14131a; border-top: 1px solid #3a3746;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px;
+}
+.controls .row { justify-content: center; }
+.controls select { width: auto; padding: 4px 6px; }
+.banner progress { width: 100%; margin-top: 6px; }
+details summary { margin: 16px 0 8px; cursor: pointer; }
+a.button { text-decoration: none; }

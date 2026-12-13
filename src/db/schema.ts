@@ -25,6 +25,8 @@ export interface Show extends Stamped {
   myCharacterIds: ID[];
   /** Words per minute used to size silent gaps for my lines in pocket mode. */
   speakingRateWpm?: number;
+  /** Style instructions added to every character's voice (accent, period). */
+  voiceStyle?: string;
 }
 
 export type VoiceProviderId = 'openai' | 'elevenlabs';

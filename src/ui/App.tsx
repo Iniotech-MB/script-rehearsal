@@ -4,15 +4,19 @@ import { ShowsScreen } from './ShowsScreen';
 import { ShowScreen } from './ShowScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SceneScreen } from './SceneScreen';
+import { PlayerScreen } from './PlayerScreen';
+import { VoicesScreen } from './VoicesScreen';
 import { isNative } from '../platform';
 import { getSetting, SETTING_KEYS } from '../db/repo';
 
 /** Tiny hash router: #/ , #/show/<id> , #/scene/<id> , #/settings */
-type Route = { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'settings' };
+type Route = { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'play'; id: string } | { name: 'voices'; id: string } | { name: 'settings' };
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');
   if (parts[0] === 'show' && parts[1]) return { name: 'show', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'play' && parts[1]) return { name: 'play', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'voices' && parts[1]) return { name: 'voices', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'scene' && parts[1]) return { name: 'scene', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'settings') return { name: 'settings' };
   return { name: 'shows' };
@@ -38,6 +42,8 @@ export function App() {
         {route.name === 'shows' && <ShowsScreen />}
         {route.name === 'show' && <ShowScreen id={route.id} />}
         {route.name === 'scene' && <SceneScreen id={route.id} />}
+        {route.name === 'play' && <PlayerScreen sceneId={route.id} />}
+        {route.name === 'voices' && <VoicesScreen showId={route.id} />}
         {route.name === 'settings' && <SettingsScreen />}
       </main>
     </div>

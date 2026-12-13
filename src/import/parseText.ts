@@ -33,6 +33,8 @@ export interface ImportScene {
 export interface ImportCharacter {
   name: string;
   aliases: string[];
+  /** Suggested starting voice, e.g. { voice: 'coral', instructions: 'hearty woman about fifty' }. */
+  voice?: { voice: string; instructions: string };
 }
 
 export interface ScriptImport {
@@ -49,6 +51,8 @@ export interface ParseConfig {
   characters: Record<string, string[]>;
   /** Regex sources for running heads to drop, e.g. ["OKLAHOMA!\\s*$"]. */
   runningHeads?: string[];
+  /** Suggested starting voices per display name. */
+  voices?: Record<string, { voice: string; instructions: string }>;
   /** A line (exact, trimmed) after which the play text starts, e.g. the scene-1 heading. */
   startAfterLine?: RegExp | string;
   /** How many matches of startAfterLine to skip (e.g. 1 to skip the contents list). */
@@ -331,7 +335,11 @@ export function parseScriptText(raw: string, config: ParseConfig): { script: Scr
   }
   const characters: ImportCharacter[] = Object.entries(config.characters)
     .filter(([name]) => bySpeaker[name])
-    .map(([name, tags]) => ({ name, aliases: tags }));
+    .map(([name, tags]) => {
+      const c: ImportCharacter = { name, aliases: tags };
+      if (config.voices?.[name]) c.voice = config.voices[name];
+      return c;
+    });
 
   return {
     script: { format: IMPORT_FORMAT, version: 1, title: config.title, characters, scenes: scenes.filter((s) => s.lines.length) },

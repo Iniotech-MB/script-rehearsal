@@ -2,6 +2,7 @@ import { getDB } from '../db/db';
 import { newId } from '../lib/ids';
 import { normaliseText, textHash } from '../lib/hash';
 import type { Character, Line, Scene, Show } from '../db/schema';
+import { OPENAI_TTS_MODEL } from '../voice/openai';
 import { IMPORT_FORMAT, type ScriptImport } from './parseText';
 
 export function validateImport(data: unknown): ScriptImport {
@@ -33,9 +34,14 @@ export async function importScriptAsNewShow(data: ScriptImport, into?: Show): Pr
   const byName = new Map<string, Character>();
   for (const c of data.characters) {
     const prior = existing.get(c.name.toLowerCase());
-    if (prior) { byName.set(c.name, { ...prior, aliases: c.aliases ?? [], updatedAt: t }); continue; }
+    if (prior) {
+      const v = prior.voice ?? (c.voice ? { provider: 'openai' as const, model: OPENAI_TTS_MODEL, voice: c.voice.voice, instructions: c.voice.instructions } : null);
+      byName.set(c.name, { ...prior, aliases: c.aliases ?? [], voice: v, updatedAt: t });
+      continue;
+    }
+    const voice = c.voice ? { provider: 'openai' as const, model: OPENAI_TTS_MODEL, voice: c.voice.voice, instructions: c.voice.instructions } : null;
     byName.set(c.name, {
-      id: newId('ch'), showId: show.id, name: c.name, aliases: c.aliases ?? [], voice: null, isMe: false, createdAt: t, updatedAt: t,
+      id: newId('ch'), showId: show.id, name: c.name, aliases: c.aliases ?? [], voice, isMe: false, createdAt: t, updatedAt: t,
     });
   }
   const charFor = (name: string) => {
