@@ -117,6 +117,7 @@ export interface NewLine {
   type: LineType;
   direction?: string;
   sourcePage?: number;
+  reviewFlags?: string[];
 }
 
 function buildLine(showId: ID, sceneId: ID, l: NewLine, order: number, hash: string, t: number): Line {
@@ -126,6 +127,7 @@ function buildLine(showId: ID, sceneId: ID, l: NewLine, order: number, hash: str
   };
   if (l.direction) line.direction = l.direction.trim();
   if (l.sourcePage !== undefined) line.sourcePage = l.sourcePage;
+  if (l.reviewFlags?.length) line.reviewFlags = [...l.reviewFlags];
   return line;
 }
 
@@ -182,7 +184,7 @@ export async function getLine(id: ID): Promise<Line | undefined> {
  * A text change updates textHash; the cached audio is then stale (its cacheKey no longer
  * matches) and the generation queue will redo it.
  */
-export async function updateLine(id: ID, patch: Partial<Pick<Line, 'text' | 'characterIds' | 'type' | 'order' | 'sceneId' | 'direction'>>): Promise<Line> {
+export async function updateLine(id: ID, patch: Partial<Pick<Line, 'text' | 'characterIds' | 'type' | 'order' | 'sceneId' | 'direction' | 'reviewFlags'>>): Promise<Line> {
   const db = await getDB();
   const line = await db.get('lines', id);
   if (!line) throw new Error(`Line ${id} not found`);
@@ -193,6 +195,27 @@ export async function updateLine(id: ID, patch: Partial<Pick<Line, 'text' | 'cha
   }
   await db.put('lines', next);
   return next;
+}
+
+/**
+ * Deletes a line and what hangs off it (audio, score). Notes are kept but moved to the
+ * previous line in the scene, so nothing typed by hand is lost.
+ */
+export async function deleteLine(id: ID): Promise<void> {
+  const db = await getDB();
+  const line = await db.get('lines', id);
+  if (!line) return;
+  const siblings = (await listLines(line.sceneId)).filter((l) => l.id !== id);
+  const prev = [...siblings].reverse().find((l) => l.order < line.order) ?? siblings[0];
+  const tx = db.transaction(['lines', 'audio', 'lineScores', 'notes'], 'readwrite');
+  for (const note of await tx.objectStore('notes').index('byLine').getAll(id)) {
+    if (prev) await tx.objectStore('notes').put({ ...note, lineId: prev.id, updatedAt: now() });
+    else await tx.objectStore('notes').delete(note.id);
+  }
+  await tx.objectStore('audio').delete(id);
+  await tx.objectStore('lineScores').delete(id);
+  await tx.objectStore('lines').delete(id);
+  await tx.done;
 }
 
 // ---------- Pronunciations ----------
@@ -242,6 +265,7 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 
 export const SETTING_KEYS = {
   openaiApiKey: 'openaiApiKey',
+  anthropicApiKey: 'anthropicApiKey',
   speakingRateWpm: 'speakingRateWpm',
   pauseAfterCueMs: 'pauseAfterCueMs',
   playbackRate: 'playbackRate',

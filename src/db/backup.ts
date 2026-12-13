@@ -19,7 +19,7 @@ export interface Backup {
   settings: { key: string; value: unknown }[];
 }
 
-const SECRET_SETTINGS = new Set(['openaiApiKey']);
+const SECRET_SETTINGS = new Set(['openaiApiKey', 'anthropicApiKey']);
 
 async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());

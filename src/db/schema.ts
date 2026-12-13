@@ -80,6 +80,8 @@ export interface Line extends Stamped {
   direction?: string;
   /** Page in the printed script, for display only (to match the paper copy). Never used as a reference. */
   sourcePage?: number;
+  /** Problems the importer wants a human to check. Cleared when the line is reviewed. */
+  reviewFlags?: string[];
   /** SHA-256 of the display text. */
   textHash: string;
 }

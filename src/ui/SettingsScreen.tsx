@@ -4,6 +4,7 @@ import { backupFileName, exportBackup, importBackup, type Backup } from '../db/b
 
 export function SettingsScreen() {
   const [apiKey, setApiKey] = useState('');
+  const [claudeKey, setClaudeKey] = useState('');
   const [wpm, setWpm] = useState(150);
   const [status, setStatus] = useState('');
   const [withAudio, setWithAudio] = useState(false);
@@ -12,6 +13,7 @@ export function SettingsScreen() {
   useEffect(() => {
     void (async () => {
       setApiKey(await getSetting(SETTING_KEYS.openaiApiKey, ''));
+      setClaudeKey(await getSetting(SETTING_KEYS.anthropicApiKey, ''));
       setWpm(await getSetting(SETTING_KEYS.speakingRateWpm, 150));
       const est = await navigator.storage?.estimate?.();
       if (est?.usage !== undefined) setUsage(`${(est.usage / 1e6).toFixed(1)} MB used on this device`);
@@ -21,8 +23,9 @@ export function SettingsScreen() {
   const save = async (e: Event) => {
     e.preventDefault();
     await setSetting(SETTING_KEYS.openaiApiKey, apiKey.trim());
+    await setSetting(SETTING_KEYS.anthropicApiKey, claudeKey.trim());
     await setSetting(SETTING_KEYS.speakingRateWpm, wpm);
-    setStatus('Saved.');
+    setStatus('Saved on this phone.');
   };
 
   const doExport = async () => {
@@ -52,11 +55,19 @@ export function SettingsScreen() {
     <section>
       <h1>Settings</h1>
       <form onSubmit={save} class="stack">
+        <h2>API keys</h2>
+        <p class="muted">Keys are stored only on this phone and are never included in backups.</p>
         <label>
-          OpenAI API key
+          OpenAI API key (voices only)
           <input type="password" autocomplete="off" value={apiKey} onInput={(e) => setApiKey(e.currentTarget.value)} placeholder="sk-proj-…" />
-          <small class="muted">Stored only on this device and never included in backups. Use a project key limited to audio, with a monthly spend cap.</small>
+          <small class="muted">Used only to generate the other characters' voices. Use a restricted project key with a monthly budget.</small>
         </label>
+        <label>
+          Claude (Anthropic) API key, optional
+          <input type="password" autocomplete="off" value={claudeKey} onInput={(e) => setClaudeKey(e.currentTarget.value)} placeholder="sk-ant-…" />
+          <small class="muted">Not used yet. Kept for later features such as reading new scripts in the app.</small>
+        </label>
+        <h2>Rehearsal</h2>
         <label>
           My speaking rate (words per minute)
           <input type="number" min={80} max={250} value={wpm} onInput={(e) => setWpm(Number(e.currentTarget.value))} />

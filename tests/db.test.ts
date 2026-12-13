@@ -105,9 +105,11 @@ describe('backup', () => {
     const { show, lines, scene } = await seed();
     await addNote(lines[0].id, 'prop', 'Bring the churn');
     await setSetting('openaiApiKey', 'sk-secret');
+    await setSetting('anthropicApiKey', 'sk-ant-secret');
     await setSetting('speakingRateWpm', 140);
     const backup = await exportBackup();
     expect(JSON.stringify(backup)).not.toContain('sk-secret');
+    expect(JSON.stringify(backup)).not.toContain('sk-ant-secret');
 
     await closeDB();
     globalThis.indexedDB = new IDBFactory();
