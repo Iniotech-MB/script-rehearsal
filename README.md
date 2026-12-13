@@ -27,3 +27,14 @@ The deployed app is just the empty app shell, so hosting it does not publish any
 - `src/db/backup.ts`: JSON export and import (the API key is never exported)
 - `src/lib/hash.ts`: text hashing, pronunciation fixes, audio cache keys
 - `src/ui/`: Preact screens
+
+## Android app (APK)
+
+The app ships as a sideloaded APK built with Capacitor (needs Node 24, JDK 21, Android SDK).
+
+    npm run apk   # web build, cap sync, signed release APK in android/app/build/outputs/apk/release/
+
+- Bump `version` in package.json for every release; the Android versionCode is derived from it.
+- The release key and `android/keystore.properties` are private and never committed. Every APK
+  must be signed with the same key, or Android refuses the update and the phone's data is lost.
+- Never change `appId`, `androidScheme` or `hostname` in capacitor.config.ts, for the same reason.

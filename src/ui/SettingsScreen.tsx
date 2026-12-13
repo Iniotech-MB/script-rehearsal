@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { getSetting, setSetting, SETTING_KEYS } from '../db/repo';
+import { saveTextFile, isNative } from '../platform';
 import { backupFileName, exportBackup, importBackup, type Backup } from '../db/backup';
 
 export function SettingsScreen() {
@@ -30,13 +31,8 @@ export function SettingsScreen() {
 
   const doExport = async () => {
     const backup = await exportBackup({ includeAudio: withAudio });
-    const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = backupFileName();
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    setStatus('Backup downloaded. It contains your script, so keep it private.');
+    await saveTextFile(backupFileName(), JSON.stringify(backup));
+    setStatus(`Backup ${isNative ? 'ready to save' : 'downloaded'}. It contains your script, so keep it private.`);
   };
 
   const doImport = async (e: Event) => {

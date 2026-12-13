@@ -48,7 +48,18 @@ function icon(size, maskable) {
   ]);
 }
 
+import { existsSync, rmSync } from 'node:fs';
 writeFileSync('public/icons/icon-192.png', icon(192, false));
 writeFileSync('public/icons/icon-512.png', icon(512, false));
 writeFileSync('public/icons/icon-maskable-512.png', icon(512, true));
+// Android launcher icons (plain PNGs; the adaptive-icon XML is removed so these are used).
+const res = 'android/app/src/main/res';
+if (existsSync(res)) {
+  const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
+  for (const [d, px] of Object.entries(sizes)) {
+    for (const n of ['ic_launcher', 'ic_launcher_round']) writeFileSync(`${res}/mipmap-${d}/${n}.png`, icon(px, false));
+    rmSync(`${res}/mipmap-${d}/ic_launcher_foreground.png`, { force: true });
+  }
+  rmSync(`${res}/mipmap-anydpi-v26`, { recursive: true, force: true });
+}
 console.log('icons written');

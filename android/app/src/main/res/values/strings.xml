@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Rehearse</string>
+    <string name="title_activity_main">Rehearse</string>
+    <string name="package_name">com.iniotech.rehearse</string>
+    <string name="custom_url_scheme">com.iniotech.rehearse</string>
+</resources>

@@ -4,6 +4,7 @@ import { ShowsScreen } from './ShowsScreen';
 import { ShowScreen } from './ShowScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SceneScreen } from './SceneScreen';
+import { isNative } from '../platform';
 
 /** Tiny hash router: #/ , #/show/<id> , #/scene/<id> , #/settings */
 type Route = { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'settings' };
@@ -24,25 +25,30 @@ export function App() {
     return () => removeEventListener('hashchange', on);
   }, []);
 
-  const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW();
-
   return (
     <div class="app">
       <header class="topbar">
         <a href="#/" class="brand">Rehearse</a>
         <a href="#/settings" class="iconlink" aria-label="Settings">⚙︎</a>
       </header>
-      {needRefresh && (
-        <div class="banner">
-          A new version is ready. <button onClick={() => updateServiceWorker(true)}>Update</button>
-        </div>
-      )}
+      {!isNative && <UpdateBanner />}
       <main>
         {route.name === 'shows' && <ShowsScreen />}
         {route.name === 'show' && <ShowScreen id={route.id} />}
         {route.name === 'scene' && <SceneScreen id={route.id} />}
         {route.name === 'settings' && <SettingsScreen />}
       </main>
+    </div>
+  );
+}
+
+/** Web only: the Android app is updated by installing a new APK, so it has no service worker. */
+function UpdateBanner() {
+  const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW();
+  if (!needRefresh) return null;
+  return (
+    <div class="banner">
+      A new version is ready. <button onClick={() => updateServiceWorker(true)}>Update</button>
     </div>
   );
 }
