@@ -5,6 +5,7 @@ import { ShowScreen } from './ShowScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SceneScreen } from './SceneScreen';
 import { isNative } from '../platform';
+import { getSetting, SETTING_KEYS } from '../db/repo';
 
 /** Tiny hash router: #/ , #/show/<id> , #/scene/<id> , #/settings */
 type Route = { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'settings' };
@@ -29,9 +30,10 @@ export function App() {
     <div class="app">
       <header class="topbar">
         <a href="#/" class="brand">Rehearse</a>
-        <a href="#/settings" class="iconlink" aria-label="Settings">⚙︎</a>
+        <a href="#/settings" class="settingslink">⚙︎ Settings</a>
       </header>
       {!isNative && <UpdateBanner />}
+      {route.name !== 'settings' && <MissingKeyBanner />}
       <main>
         {route.name === 'shows' && <ShowsScreen />}
         {route.name === 'show' && <ShowScreen id={route.id} />}
@@ -49,6 +51,20 @@ function UpdateBanner() {
   return (
     <div class="banner">
       A new version is ready. <button onClick={() => updateServiceWorker(true)}>Update</button>
+    </div>
+  );
+}
+
+/** Nudges towards Settings until the OpenAI key (needed for voices) is saved. */
+function MissingKeyBanner() {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    void getSetting(SETTING_KEYS.openaiApiKey, '').then((k) => setMissing(!k));
+  });
+  if (!missing) return null;
+  return (
+    <div class="banner">
+      Add your OpenAI key in <a href="#/settings">Settings</a> so the other characters can speak.
     </div>
   );
 }

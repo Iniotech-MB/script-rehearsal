@@ -12,10 +12,15 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
-.app { max-width: 720px; margin: 0 auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+.app {
+  max-width: 720px; margin: 0 auto;
+  /* Android draws the app under the status bar, so keep clear of it. */
+  padding: env(safe-area-inset-top, 0px) calc(16px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+}
 .topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; }
 .brand { font-weight: 700; font-size: 1.2rem; color: var(--accent); text-decoration: none; }
-.iconlink { color: var(--text); text-decoration: none; font-size: 1.4rem; }
+.settingslink { color: var(--text); text-decoration: none; background: var(--panel); padding: 8px 14px; border-radius: 999px; font-weight: 600; }
+.banner a { font-weight: 600; }
 h1 { font-size: 1.5rem; margin: 8px 0 12px; }
 h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 a { color: var(--accent); }

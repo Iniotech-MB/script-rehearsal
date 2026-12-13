@@ -28,3 +28,18 @@ it('imports scenes, characters and lines with permanent IDs and review flags', a
 it('rejects other files', () => {
   expect(() => validateImport({ format: 'nope' })).toThrow(/not a script import file/);
 });
+
+it('imports into an existing empty show, reusing hand-added characters', async () => {
+  const { createShow, addCharacter } = await import('../src/db/repo');
+  const show = await createShow('Oklahoma!');
+  const curly = await addCharacter(show.id, 'curly');
+  await importScriptAsNewShow(validateImport({
+    format: 'script-rehearsal-import', version: 1, title: 'Oklahoma!',
+    characters: [{ name: 'Curly', aliases: ['CURLY'] }, { name: 'Laurey', aliases: [] }],
+    scenes: [{ act: 1, number: 1, title: 'S1', lines: [{ speakers: ['Curly'], type: 'dialogue', text: 'Hi' }] }],
+  }), show);
+  const chars = await listCharacters(show.id);
+  expect(chars).toHaveLength(2);
+  const [scene] = await listScenes(show.id);
+  expect((await listLines(scene.id))[0].characterIds).toEqual([curly.id]);
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { addCharacter, deleteShow, getShow, listCharacters, listScenes, setMyCharacters } from '../db/repo';
 import { getDB } from '../db/db';
+import { importPickedFile } from './importFile';
 import type { Character, Scene, Show } from '../db/schema';
 
 /** Show page: scenes (for review), characters and the "my character" choice. Voices and rehearsal come next. */
@@ -9,6 +10,7 @@ export function ShowScreen({ id }: { id: string }) {
   const [chars, setChars] = useState<Character[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [name, setName] = useState('');
+  const [status, setStatus] = useState('');
   const [stats, setStats] = useState<Record<string, { lines: number; flagged: number; mine: number }>>({});
 
   const refresh = async () => {
@@ -59,7 +61,16 @@ export function ShowScreen({ id }: { id: string }) {
       <p class="muted">{scenes.length} scenes · {chars.length} characters</p>
 
       <h2>Scenes</h2>
-      {scenes.length === 0 ? <p class="muted">No script yet. Import one from the home screen.</p> : (
+      {scenes.length === 0 ? (
+        <div>
+          <p>This show has no script yet. Import the script file and its scenes and characters will appear here.</p>
+          <label class="button">Import script file<input type="file" hidden onChange={async (e) => {
+            try { setStatus('Importing…'); if (await importPickedFile(e, show)) { setStatus(''); await refresh(); } else setStatus(''); }
+            catch (err) { setStatus(`Import failed: ${(err as Error).message}`); }
+          }} /></label>
+          {status && <p role="status">{status}</p>}
+        </div>
+      ) : (
         <ul class="list">
           {scenes.map((s) => {
             const st = stats[s.id];
@@ -78,7 +89,7 @@ export function ShowScreen({ id }: { id: string }) {
       )}
 
       <h2>Characters</h2>
-      <p class="muted">Tick the parts you play.</p>
+      <p class="muted">{chars.length ? 'Tick the parts you play.' : 'Characters appear here once the script is imported.'}</p>
       <ul class="list">
         {chars.map((c) => (
           <li key={c.id}>

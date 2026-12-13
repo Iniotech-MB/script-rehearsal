@@ -17,12 +17,23 @@ export function validateImport(data: unknown): ScriptImport {
  * fresh permanent ID here. Re-importing later (script revisions) will need matching against
  * existing lines instead, so that IDs survive; that is a separate, later feature.
  */
-export async function importScriptAsNewShow(data: ScriptImport): Promise<Show> {
+export async function importScriptAsNewShow(data: ScriptImport, into?: Show): Promise<Show> {
   const t = Date.now();
-  const show: Show = { id: newId('sh'), title: data.title, myCharacterIds: [], createdAt: t, updatedAt: t };
+  const show: Show = into
+    ? { ...into, updatedAt: t }
+    : { id: newId('sh'), title: data.title, myCharacterIds: [], createdAt: t, updatedAt: t };
+  const db0 = await getDB();
+  const existing = new Map<string, Character>();
+  if (into) {
+    if ((await db0.getAllFromIndex('scenes', 'byShow', into.id)).length) throw new Error('This show already has a script.');
+    // Keep characters the user already added by hand, matched by name.
+    for (const c of await db0.getAllFromIndex('characters', 'byShow', into.id)) existing.set(c.name.toLowerCase(), c);
+  }
 
   const byName = new Map<string, Character>();
   for (const c of data.characters) {
+    const prior = existing.get(c.name.toLowerCase());
+    if (prior) { byName.set(c.name, { ...prior, aliases: c.aliases ?? [], updatedAt: t }); continue; }
     byName.set(c.name, {
       id: newId('ch'), showId: show.id, name: c.name, aliases: c.aliases ?? [], voice: null, isMe: false, createdAt: t, updatedAt: t,
     });

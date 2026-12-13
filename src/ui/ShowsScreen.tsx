@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { createShow, listShows } from '../db/repo';
 import type { Show } from '../db/schema';
-import { importScriptAsNewShow, validateImport } from '../import/importScript';
+import { importPickedFile } from './importFile';
 
 export function ShowsScreen() {
   const [shows, setShows] = useState<Show[] | null>(null);
@@ -9,16 +9,11 @@ export function ShowsScreen() {
   const [status, setStatus] = useState('');
 
   const importFile = async (e: Event) => {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
     try {
       setStatus('Importing…');
-      let data: unknown;
-      try { data = JSON.parse(await file.text()); } catch { throw new Error(`"${file.name}" isn't a script file.`); }
-      const show = await importScriptAsNewShow(validateImport(data));
-      location.hash = `#/show/${encodeURIComponent(show.id)}`;
+      const show = await importPickedFile(e);
+      if (show) location.hash = `#/show/${encodeURIComponent(show.id)}`;
+      else setStatus('');
     } catch (err) {
       setStatus(`Import failed: ${(err as Error).message}`);
     }
@@ -47,14 +42,17 @@ export function ShowsScreen() {
           ))}
         </ul>
       )}
-      <form class="row" onSubmit={add}>
-        <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} placeholder="Show title, e.g. Oklahoma!" />
-        <button type="submit">Add show</button>
-      </form>
-      <h2>Import a script</h2>
-      <p class="muted">Choose a prepared script file (.script.json). It's stored only on this phone.</p>
+      <h2>Add a show from a script file</h2>
+      <p class="muted">Pick a prepared script file, such as oklahoma.script.json. It creates the show with all its scenes and characters, and stays only on this phone.</p>
       <label class="button">Import script file<input type="file" hidden onChange={importFile} /></label>
       {status && <p role="status">{status}</p>}
+      <details>
+        <summary class="muted">Or add an empty show by hand</summary>
+        <form class="row" onSubmit={add}>
+          <input value={title} onInput={(e) => setTitle(e.currentTarget.value)} placeholder="Show title" />
+          <button type="submit" class="secondary">Add</button>
+        </form>
+      </details>
     </section>
   );
 }
