@@ -8,6 +8,9 @@ import {
 } from '../voice/generate';
 import { VOICE_NOTES, voicesFor } from '../voice/openai';
 import { applyVoicesFromImport, validateImport } from '../import/importScript';
+import { estimateRecastCost, recastFromScript, type RecastInput } from '../import/claudeImport';
+import { getSetting, SETTING_KEYS } from '../db/repo';
+import { OPENAI_TTS_MODEL } from '../voice/openai';
 
 type Gender = NonNullable<Character['gender']>;
 const GENDERS: { id: Gender; label: string }[] = [
@@ -96,6 +99,52 @@ export function VoicesScreen({ showId }: { showId: string }) {
     await refresh();
   };
 
+  const recastInput = (): RecastInput => {
+    const sorted = [...lines].sort((a, b) => a.order - b.order);
+    const directions = sorted.filter((l) => l.type === 'stage_direction');
+    return {
+      title: show.title,
+      opening: directions.slice(0, 8).map((l) => l.text).join('\n').slice(0, 2500),
+      characters: chars.map((c) => {
+        const tags = [c.name.toUpperCase(), ...c.aliases.map((a) => a.toUpperCase())];
+        return {
+          name: c.name,
+          tags: c.aliases,
+          lineCount: counts.get(c.id) ?? 0,
+          mentions: directions.filter((l) => tags.some((t) => l.text.includes(t))).slice(0, 4).map((l) => l.text.slice(0, 300)),
+          samples: sorted.filter((l) => l.type === 'dialogue' && l.characterIds.includes(c.id))
+            .sort((a, b) => b.text.length - a.text.length).slice(0, 4).map((l) => l.text.slice(0, 220)),
+        };
+      }),
+    };
+  };
+
+  const recast = async () => {
+    setError(''); setNotice('');
+    const key = await getSetting(SETTING_KEYS.anthropicApiKey, '');
+    if (!key) { setError('Add your Claude (Anthropic) API key in Settings first.'); return; }
+    setBusy('recast');
+    try {
+      const { data, usd } = await recastFromScript(recastInput(), key);
+      const byName = new Map(data.characters.map((c) => [c.name.toLowerCase(), c]));
+      for (const c of chars) {
+        const r = byName.get(c.name.toLowerCase());
+        if (!r) continue;
+        await updateCharacter(c.id, {
+          gender: r.gender,
+          voice: { provider: 'openai', model: c.voice?.model ?? OPENAI_TTS_MODEL, voice: r.voice, instructions: r.style },
+        });
+      }
+      if (data.show_style) await updateShow(show.id, { voiceStyle: data.show_style });
+      setNotice(`Casting filled in from the script (cost $${usd.toFixed(2)}). Check it, then preview.`);
+      await refresh();
+    } catch (e) {
+      setError(`Couldn't fill in casting: ${(e as Error).message}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const approve = async () => {
     setShow(await updateShow(show.id, { castingReviewedAt: Date.now() }));
     setNotice('Casting saved. Each scene will ask before generating its voices.');
@@ -109,6 +158,10 @@ export function VoicesScreen({ showId }: { showId: string }) {
       {error && <p class="error">{error}</p>}
       {notice && <p role="status" class="banner">{notice}</p>}
 
+      <button class="secondaryb" disabled={busy === 'recast'} onClick={recast}>
+        {busy === 'recast' ? 'Reading the script…' : `✨ Fill in casting from the script (about $${Math.max(0.01, chars.length ? estimateRecastCost(recastInput()) : 0).toFixed(2)})`}
+      </button>
+      <details><summary class="muted small">More options</summary>
       <label class="button secondaryb">Reset voices from a script file<input type="file" hidden onChange={async (e) => {
         const input = e.currentTarget as HTMLInputElement;
         const file = input.files?.[0];
@@ -120,6 +173,7 @@ export function VoicesScreen({ showId }: { showId: string }) {
           await refresh();
         } catch (err) { setError(`Couldn't use that file: ${(err as Error).message}`); }
       }} /></label>
+      </details>
 
       <ul class="list">
         {chars.map((c) => {

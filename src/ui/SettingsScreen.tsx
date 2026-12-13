@@ -59,9 +59,9 @@ export function SettingsScreen() {
           <small class="muted">Used only to generate the other characters' voices. Use a restricted project key with a monthly budget.</small>
         </label>
         <label>
-          Claude (Anthropic) API key, optional
+          Claude (Anthropic) API key
           <input type="password" autocomplete="off" value={claudeKey} onInput={(e) => setClaudeKey(e.currentTarget.value)} placeholder="sk-ant-…" />
-          <small class="muted">Not used yet. Kept for later features such as reading new scripts in the app.</small>
+          <small class="muted">Used only to read a new script PDF when you import it.</small>
         </label>
         <h2>Rehearsal</h2>
         <label>

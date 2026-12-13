@@ -35,12 +35,15 @@ export interface ImportCharacter {
   aliases: string[];
   /** Suggested starting voice, e.g. { voice: 'coral', instructions: 'hearty woman about fifty' }. */
   voice?: { voice: string; instructions: string };
+  gender?: 'female' | 'male' | 'group';
 }
 
 export interface ScriptImport {
   format: typeof IMPORT_FORMAT;
   version: 1;
   title: string;
+  /** Voice style for the whole show (accent, period), if known. */
+  voiceStyle?: string;
   characters: ImportCharacter[];
   scenes: ImportScene[];
 }

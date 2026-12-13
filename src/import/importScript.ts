@@ -23,6 +23,7 @@ export async function importScriptAsNewShow(data: ScriptImport, into?: Show): Pr
   const show: Show = into
     ? { ...into, updatedAt: t }
     : { id: newId('sh'), title: data.title, myCharacterIds: [], createdAt: t, updatedAt: t };
+  if (data.voiceStyle && !show.voiceStyle) show.voiceStyle = data.voiceStyle;
   const db0 = await getDB();
   const existing = new Map<string, Character>();
   if (into) {
@@ -42,6 +43,7 @@ export async function importScriptAsNewShow(data: ScriptImport, into?: Show): Pr
     const voice = c.voice ? { provider: 'openai' as const, model: OPENAI_TTS_MODEL, voice: c.voice.voice, instructions: c.voice.instructions } : null;
     byName.set(c.name, {
       id: newId('ch'), showId: show.id, name: c.name, aliases: c.aliases ?? [], voice, isMe: false, createdAt: t, updatedAt: t,
+      ...(c.gender ? { gender: c.gender } : {}),
     });
   }
   const charFor = (name: string) => {

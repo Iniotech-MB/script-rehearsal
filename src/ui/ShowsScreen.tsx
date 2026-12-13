@@ -42,9 +42,10 @@ export function ShowsScreen() {
           ))}
         </ul>
       )}
-      <h2>Add a show from a script file</h2>
-      <p class="muted">Pick a prepared script file, such as oklahoma.script.json. It creates the show with all its scenes and characters, and stays only on this phone.</p>
-      <label class="button">Import script file<input type="file" hidden onChange={importFile} /></label>
+      <h2>Add a show</h2>
+      <p class="muted">Import the script PDF. Claude reads it with your Anthropic key and sets up the scenes, lines and characters. Everything stays on this phone.</p>
+      <a class="button" href="#/import">📄 Import a script PDF</a>
+      <p class="muted small">Have a prepared .script.json file? <label class="linklike">Import it here<input type="file" hidden onChange={importFile} /></label></p>
       {status && <p role="status">{status}</p>}
       <details>
         <summary class="muted">Or add an empty show by hand</summary>

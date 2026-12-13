@@ -106,7 +106,7 @@ export function voiceCharacter(line: Line, chars: Map<string, Character>): Chara
 
 export async function buildJob(line: Line, ch: Character, show: Show, prons: Pronunciation[]): Promise<SpeechJob | null> {
   if (!ch.voice) return null;
-  const text = applyPronunciations(softenCaps(line.text), prons);
+  const text = applyPronunciations(softenCaps(line.text.replace(/\s*\/\s*/g, ', ')), prons);
   const extra = [
     show.voiceStyle ?? DEFAULT_SHOW_STYLE,
     line.type === 'song' ? 'These are song lyrics: speak them lightly and rhythmically, almost half-sung.' : '',
