@@ -15,7 +15,9 @@ export function ShowsScreen() {
     if (!file) return;
     try {
       setStatus('Importing…');
-      const show = await importScriptAsNewShow(validateImport(JSON.parse(await file.text())));
+      let data: unknown;
+      try { data = JSON.parse(await file.text()); } catch { throw new Error(`"${file.name}" isn't a script file.`); }
+      const show = await importScriptAsNewShow(validateImport(data));
       location.hash = `#/show/${encodeURIComponent(show.id)}`;
     } catch (err) {
       setStatus(`Import failed: ${(err as Error).message}`);
@@ -51,7 +53,7 @@ export function ShowsScreen() {
       </form>
       <h2>Import a script</h2>
       <p class="muted">Choose a prepared script file (.script.json). It's stored only on this phone.</p>
-      <label class="button">Import script file<input type="file" accept=".json,application/json" hidden onChange={importFile} /></label>
+      <label class="button">Import script file<input type="file" hidden onChange={importFile} /></label>
       {status && <p role="status">{status}</p>}
     </section>
   );

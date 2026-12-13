@@ -76,7 +76,7 @@ export function SettingsScreen() {
       <label class="check"><input type="checkbox" checked={withAudio} onChange={(e) => setWithAudio(e.currentTarget.checked)} /> Include generated audio (large file)</label>
       <div class="row">
         <button onClick={doExport}>Export backup</button>
-        <label class="button">Import backup<input type="file" accept="application/json,.json" hidden onChange={doImport} /></label>
+        <label class="button">Import backup<input type="file" hidden onChange={doImport} /></label>
       </div>
       {usage && <p class="muted">{usage}</p>}
       {status && <p role="status">{status}</p>}
