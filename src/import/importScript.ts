@@ -1,0 +1,64 @@
+import { getDB } from '../db/db';
+import { newId } from '../lib/ids';
+import { normaliseText, textHash } from '../lib/hash';
+import type { Character, Line, Scene, Show } from '../db/schema';
+import { IMPORT_FORMAT, type ScriptImport } from './parseText';
+
+export function validateImport(data: unknown): ScriptImport {
+  const d = data as ScriptImport;
+  if (d?.format !== IMPORT_FORMAT) throw new Error('This file is not a script import file.');
+  if (d.version !== 1) throw new Error('This import file was made by a newer version of the app.');
+  if (!Array.isArray(d.scenes) || !Array.isArray(d.characters)) throw new Error('The import file is missing scenes or characters.');
+  return d;
+}
+
+/**
+ * Creates a new show from an import file in one transaction. Every scene and line gets a
+ * fresh permanent ID here. Re-importing later (script revisions) will need matching against
+ * existing lines instead, so that IDs survive; that is a separate, later feature.
+ */
+export async function importScriptAsNewShow(data: ScriptImport): Promise<Show> {
+  const t = Date.now();
+  const show: Show = { id: newId('sh'), title: data.title, myCharacterIds: [], createdAt: t, updatedAt: t };
+
+  const byName = new Map<string, Character>();
+  for (const c of data.characters) {
+    byName.set(c.name, {
+      id: newId('ch'), showId: show.id, name: c.name, aliases: c.aliases ?? [], voice: null, isMe: false, createdAt: t, updatedAt: t,
+    });
+  }
+  const charFor = (name: string) => {
+    let ch = byName.get(name);
+    if (!ch) {
+      ch = { id: newId('ch'), showId: show.id, name, aliases: [], voice: null, isMe: false, createdAt: t, updatedAt: t };
+      byName.set(name, ch);
+    }
+    return ch.id;
+  };
+
+  const scenes: Scene[] = [];
+  const lines: Line[] = [];
+  for (const [si, s] of data.scenes.entries()) {
+    const scene: Scene = { id: newId('sc'), showId: show.id, act: s.act, number: s.number, title: s.title, order: si + 1, createdAt: t, updatedAt: t };
+    scenes.push(scene);
+    for (const [li, l] of s.lines.entries()) {
+      const line: Line = {
+        id: newId('ln'), showId: show.id, sceneId: scene.id, characterIds: l.speakers.map(charFor), order: li + 1,
+        text: normaliseText(l.text), type: l.type, textHash: await textHash(l.text), createdAt: t, updatedAt: t,
+      };
+      if (l.direction) line.direction = l.direction;
+      if (l.sourcePage !== undefined) line.sourcePage = l.sourcePage;
+      if (l.flags?.length) line.reviewFlags = l.flags;
+      lines.push(line);
+    }
+  }
+
+  const db = await getDB();
+  const tx = db.transaction(['shows', 'characters', 'scenes', 'lines'], 'readwrite');
+  await tx.objectStore('shows').put(show);
+  for (const c of byName.values()) await tx.objectStore('characters').put(c);
+  for (const s of scenes) await tx.objectStore('scenes').put(s);
+  for (const l of lines) await tx.objectStore('lines').put(l);
+  await tx.done;
+  return show;
+}

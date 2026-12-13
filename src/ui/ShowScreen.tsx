@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'preact/hooks';
 import { addCharacter, deleteShow, getShow, listCharacters, listScenes, setMyCharacters } from '../db/repo';
+import { getDB } from '../db/db';
 import type { Character, Scene, Show } from '../db/schema';
 
-/** Placeholder show page: characters and "my character" choice. Import, voices and rehearsal come next. */
+/** Show page: scenes (for review), characters and the "my character" choice. Voices and rehearsal come next. */
 export function ShowScreen({ id }: { id: string }) {
   const [show, setShow] = useState<Show | null | undefined>(undefined);
   const [chars, setChars] = useState<Character[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [name, setName] = useState('');
+  const [stats, setStats] = useState<Record<string, { lines: number; flagged: number; mine: number }>>({});
 
   const refresh = async () => {
     setShow((await getShow(id)) ?? null);
     setChars(await listCharacters(id));
     setScenes(await listScenes(id));
+    const s = (await getShow(id)) ?? null;
+    const mine = new Set(s?.myCharacterIds ?? []);
+    const all = await (await getDB()).getAllFromIndex('lines', 'byShow', id);
+    const next: typeof stats = {};
+    for (const l of all) {
+      const st = (next[l.sceneId] ??= { lines: 0, flagged: 0, mine: 0 });
+      st.lines++;
+      if (l.reviewFlags?.length) st.flagged++;
+      if (l.characterIds.some((c) => mine.has(c))) st.mine++;
+    }
+    setStats(next);
   };
   useEffect(() => { void refresh(); }, [id]);
 
@@ -43,7 +56,26 @@ export function ShowScreen({ id }: { id: string }) {
   return (
     <section>
       <h1>{show.title}</h1>
-      <p class="muted">{scenes.length} scenes · {chars.length} characters. Script import is coming in the next step.</p>
+      <p class="muted">{scenes.length} scenes · {chars.length} characters</p>
+
+      <h2>Scenes</h2>
+      {scenes.length === 0 ? <p class="muted">No script yet. Import one from the home screen.</p> : (
+        <ul class="list">
+          {scenes.map((s) => {
+            const st = stats[s.id];
+            return (
+              <li key={s.id}>
+                <a href={`#/scene/${encodeURIComponent(s.id)}`}>
+                  {s.title}
+                  <div class="muted small">
+                    {st?.lines ?? 0} lines{st?.mine ? ` · ${st.mine} mine` : ''}{st?.flagged ? ` · ⚠ ${st.flagged} to check` : ''}
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <h2>Characters</h2>
       <p class="muted">Tick the parts you play.</p>

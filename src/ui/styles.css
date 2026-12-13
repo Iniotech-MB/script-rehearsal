@@ -42,3 +42,20 @@ button.danger { background: var(--danger); color: #fff; }
   body { background: #fff; color: #000; }
   .topbar, .banner, button, .button, form { display: none !important; }
 }
+.small { font-size: 0.85rem; }
+.spread { justify-content: space-between; margin-top: 16px; }
+button.secondary { background: #3a3746; color: var(--text); }
+select, textarea { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3746; background: #14131a; color: var(--text); width: 100%; }
+.script { list-style: none; padding: 0; margin: 12px 0; }
+.ln { padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; background: var(--panel); cursor: pointer; }
+.ln .who { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.ln .dir { font-style: italic; color: var(--muted); font-size: 0.9rem; }
+.ln-stage_direction { background: transparent; color: var(--muted); font-style: italic; font-size: 0.92rem; }
+.ln-song .txt { font-variant: small-caps; }
+.ln.mine { border-left: 4px solid var(--accent); }
+.ln.flagged { outline: 2px solid #d4a017; }
+.ln .flag { color: #f0c040; font-size: 0.85rem; margin-top: 4px; }
+.ln.editing { display: grid; gap: 8px; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: #3a3746; color: var(--text); padding: 6px 10px; font-weight: 500; font-size: 0.85rem; }
+.chip.on { background: var(--accent); color: #1b1a22; }

@@ -123,7 +123,9 @@ export function parseScriptText(raw: string, config: ParseConfig): { script: Scr
 
   // ---- find the start of the play text ----
   // OCR often reads a closing `")` as `'?`.
-  let rawLines = raw.replace(/'\?(?=\s|$)/gm, '")').split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
+  let rawLines = raw
+    .replace(/[\u00AD\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFD-\uFFFF]/g, '')
+    .replace(/'\?(?=\s|$)/gm, '")').split(/\r?\n/).map((l) => l.replace(/\s+$/, ''));
   if (config.startAfterLine) {
     const re = typeof config.startAfterLine === 'string' ? new RegExp(`^${config.startAfterLine}$`) : config.startAfterLine;
     let seen = 0;

@@ -1,0 +1,30 @@
+import { beforeEach, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { closeDB } from '../src/db/db';
+import { listCharacters, listLines, listScenes } from '../src/db/repo';
+import { importScriptAsNewShow, validateImport } from '../src/import/importScript';
+
+beforeEach(async () => { await closeDB(); globalThis.indexedDB = new IDBFactory(); });
+
+it('imports scenes, characters and lines with permanent IDs and review flags', async () => {
+  const show = await importScriptAsNewShow(validateImport({
+    format: 'script-rehearsal-import', version: 1, title: 'Sample',
+    characters: [{ name: 'Bob', aliases: ['BOB'] }],
+    scenes: [{ act: 1, number: 1, title: 'Act 1, Scene 1', lines: [
+      { speakers: [], type: 'stage_direction', text: 'Dawn.' },
+      { speakers: ['Bob', 'Sal'], type: 'song', text: 'LA LA', direction: 'Together.', flags: ['check'] },
+    ] }],
+  }));
+  const [scene] = await listScenes(show.id);
+  const lines = await listLines(scene.id);
+  const chars = await listCharacters(show.id);
+  expect(chars.map((c) => c.name)).toEqual(['Bob', 'Sal']);
+  expect(lines[1].characterIds).toHaveLength(2);
+  expect(lines[1].direction).toBe('Together.');
+  expect(lines[1].reviewFlags).toEqual(['check']);
+  expect(lines[0].id).toMatch(/^ln_/);
+});
+
+it('rejects other files', () => {
+  expect(() => validateImport({ format: 'nope' })).toThrow(/not a script import file/);
+});
