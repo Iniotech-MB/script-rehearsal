@@ -1,0 +1,163 @@
+/**
+ * Data model. Rules that every later feature relies on:
+ *
+ * 1. Every record has a permanent string ID created once (see lib/ids.ts) and never reused.
+ *    Notes, pronunciation-driven audio, scores, props and sessions reference line/scene IDs,
+ *    never page numbers or text positions.
+ * 2. Editing a line's text keeps its ID. `textHash` changes, and the audio cache entry
+ *    becomes stale because its `cacheKey` no longer matches (see lib/audioKey.ts).
+ * 3. Every record carries createdAt/updatedAt (epoch ms) so a future sync backend can merge.
+ * 4. Ordering uses fractional `order` numbers, so a line can be inserted between two others
+ *    without renumbering the rest of the scene.
+ */
+
+export type ID = string;
+export type Millis = number;
+
+interface Stamped {
+  createdAt: Millis;
+  updatedAt: Millis;
+}
+
+export interface Show extends Stamped {
+  id: ID;
+  title: string;
+  myCharacterIds: ID[];
+  /** Words per minute used to size silent gaps for my lines in pocket mode. */
+  speakingRateWpm?: number;
+}
+
+export type VoiceProviderId = 'openai' | 'elevenlabs';
+
+export interface VoiceSettings {
+  provider: VoiceProviderId;
+  /** Provider model, e.g. 'gpt-4o-mini-tts'. */
+  model: string;
+  /** Provider voice name or ID, e.g. 'ash', 'coral', 'ballad'. */
+  voice: string;
+  /** Plain-English style instructions (accent, age, mood). */
+  instructions: string;
+}
+
+export interface Character extends Stamped {
+  id: ID;
+  showId: ID;
+  name: string;
+  /** Other names the PDF uses for this character (e.g. "CURLY", "CURLEY"). Helps re-imports. */
+  aliases: string[];
+  voice: VoiceSettings | null;
+  isMe: boolean;
+}
+
+export interface Scene extends Stamped {
+  id: ID;
+  showId: ID;
+  act: number;
+  number: number;
+  title: string;
+  order: number;
+}
+
+export type LineType = 'dialogue' | 'song' | 'stage_direction';
+
+export interface Line extends Stamped {
+  id: ID;
+  showId: ID;
+  sceneId: ID;
+  /**
+   * Who speaks or sings it. Usually one; several for shared lines ("CURLY & AUNT ELLER.").
+   * Empty for stage directions that belong to no one.
+   */
+  characterIds: ID[];
+  order: number;
+  /** What is said or sung. Parenthetical delivery directions are kept out of here. */
+  text: string;
+  type: LineType;
+  /**
+   * Inline delivery direction from the script, e.g. "Parlando." or "In a loud whisper."
+   * Shown in the script and passed to TTS as extra style instructions, never spoken.
+   */
+  direction?: string;
+  /** Page in the printed script, for display only (to match the paper copy). Never used as a reference. */
+  sourcePage?: number;
+  /** SHA-256 of the display text. */
+  textHash: string;
+}
+
+export interface AudioCache {
+  /** One current clip per line. */
+  lineId: ID;
+  showId: ID;
+  /**
+   * Hash of everything that affects the sound: the text after pronunciation fixes,
+   * plus provider, model, voice and instructions. A mismatch means "regenerate".
+   */
+  cacheKey: string;
+  blob: Blob;
+  mimeType: string;
+  durationMs: number;
+  createdAt: Millis;
+}
+
+export interface Pronunciation extends Stamped {
+  id: ID;
+  showId: ID;
+  word: string;
+  respelling: string;
+}
+
+export type NoteKind = 'blocking' | 'prop' | 'entrance' | 'exit' | 'delivery' | 'general';
+
+export interface Note extends Stamped {
+  id: ID;
+  showId: ID;
+  lineId: ID;
+  kind: NoteKind;
+  text: string;
+  source: 'typed' | 'spoken';
+}
+
+export interface Prop extends Stamped {
+  id: ID;
+  showId: ID;
+  characterId: ID | null;
+  name: string;
+  kind: 'prop' | 'costume';
+  sceneIds: ID[];
+  notes: string;
+}
+
+/** v2: confidence per line from speak-back results. */
+export interface LineScore {
+  lineId: ID;
+  showId: ID;
+  attempts: number;
+  lastAccuracy: number | null;
+  /** 0..1 */
+  confidence: number;
+  nextReviewAt: Millis | null;
+  updatedAt: Millis;
+}
+
+/** v2: one rehearsal session. */
+export interface SessionResult {
+  lineId: ID;
+  accuracy: number;
+  at: Millis;
+}
+
+export interface Session {
+  id: ID;
+  showId: ID;
+  startedAt: Millis;
+  endedAt: Millis | null;
+  sceneIds: ID[];
+  results: SessionResult[];
+}
+
+export interface SettingRecord {
+  key: string;
+  value: unknown;
+}
+
+export const NOTE_KINDS: NoteKind[] = ['blocking', 'prop', 'entrance', 'exit', 'delivery', 'general'];

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+.DS_Store
+# Licensed script material must never be committed.
+private/
+*.pdf
+*.script.json
+*.backup.json
