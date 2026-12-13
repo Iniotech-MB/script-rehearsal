@@ -97,3 +97,4 @@ a.button { text-decoration: none; }
 .voicecard select, .voicecard textarea { width: 100%; }
 .linklike { color: var(--accent); text-decoration: underline; cursor: pointer; }
 button.secondaryb { background: #3a3746; color: var(--text); margin-bottom: 10px; display: block; width: 100%; }
+.tag { font-size: 0.75em; font-weight: 600; background: var(--accent, #e3a857); color: #1c1a22; border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }

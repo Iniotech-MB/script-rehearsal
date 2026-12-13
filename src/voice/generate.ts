@@ -1,7 +1,7 @@
 import { getDB } from '../db/db';
 import { getSetting, listCharacters, listPronunciations, SETTING_KEYS, updateCharacter } from '../db/repo';
 import { applyPronunciations, audioCacheKey } from '../lib/hash';
-import type { AudioCache, Character, Line, Pronunciation, Show, VoiceSettings } from '../db/schema';
+import type { AudioCache, Character, Line, Pronunciation, Show, VoiceSettings, MyLinesMode } from '../db/schema';
 import { OPENAI_TTS_MODEL, OPENAI_VOICES, providerFor, VOICE_GENDER } from './openai';
 
 export const DEFAULT_SHOW_STYLE =
@@ -48,7 +48,7 @@ export async function ensureVoices(showId: string, lineCounts: Map<string, numbe
   for (const c of chars) if (c.voice) used.set(c.voice.voice, (used.get(c.voice.voice) ?? 0) + 1);
   const leastUsed = (pool: string[]) => [...pool].sort((a, b) => (used.get(a) ?? 0) - (used.get(b) ?? 0))[0];
   for (const c of byLines) {
-    if (c.voice || c.isMe) continue;
+    if (c.voice) continue;
     const group = GROUP_NAMES.test(c.name);
     const g = group ? null : guessGender(c, lines);
     const voice = group ? 'alloy' : leastUsed(g === 'f' ? FEMALE_VOICES : g === 'm' ? MALE_VOICES : OPENAI_VOICES);
@@ -64,7 +64,7 @@ export async function ensureVoices(showId: string, lineCounts: Map<string, numbe
   // Characters cast before genders existed: infer from their voice.
   const out = await listCharacters(showId);
   for (const c of out) {
-    if (c.gender || c.isMe || !c.voice) continue;
+    if (c.gender || !c.voice) continue;
     const vg = VOICE_GENDER[c.voice.voice];
     const gender = GROUP_NAMES.test(c.name) ? 'group' : vg === 'neutral' ? undefined : vg;
     if (gender) Object.assign(c, await updateCharacter(c.id, { gender }));
@@ -96,11 +96,23 @@ export interface SpeechJob {
   cacheKey: string;
 }
 
-/** The character whose voice reads this line, or null if it's mine, a direction or unassigned. */
-export function voiceCharacter(line: Line, chars: Map<string, Character>): Character | null {
+export const MY_LINES_OPTIONS: { id: MyLinesMode; label: string }[] = [
+  { id: 'pause-play', label: 'Pause, then play my line' },
+  { id: 'pause', label: 'Pause only' },
+  { id: 'play', label: 'Play my line, no pause' },
+];
+export const myLinesMode = (show: Show): MyLinesMode => show.myLines ?? 'pause-play';
+/** Whether my own lines get a voice in this show. */
+export const voicesMine = (show: Show) => myLinesMode(show) !== 'pause';
+
+/**
+ * The character whose voice reads this line, or null for a direction, an unassigned line, or
+ * one of my lines when my lines aren't voiced.
+ */
+export function voiceCharacter(line: Line, chars: Map<string, Character>, includeMe = false): Character | null {
   if (line.type === 'stage_direction' || !line.characterIds.length) return null;
   const speakers = line.characterIds.map((id) => chars.get(id)).filter(Boolean) as Character[];
-  if (speakers.some((c) => c.isMe)) return null;
+  if (speakers.some((c) => c.isMe)) return includeMe ? (speakers.find((c) => c.isMe) ?? null) : null;
   return speakers[0] ?? null;
 }
 
@@ -123,7 +135,7 @@ export async function jobsFor(show: Show, lines: Line[]): Promise<{ jobs: Speech
   const jobs: SpeechJob[] = [];
   let ready = 0;
   for (const line of lines) {
-    const ch = voiceCharacter(line, chars);
+    const ch = voiceCharacter(line, chars, voicesMine(show));
     if (!ch) continue;
     const job = await buildJob(line, ch, show, prons);
     if (!job) continue;

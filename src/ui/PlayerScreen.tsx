@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getDB } from '../db/db';
-import { getSetting, getShow, listCharacters, listLines, listScenes, setSetting, SETTING_KEYS } from '../db/repo';
-import type { Character, Line, Scene, Show } from '../db/schema';
-import { audioUrl, ensureVoices, estimateCostUsd, generateAll, jobsFor, type SpeechJob } from '../voice/generate';
+import { getSetting, getShow, listCharacters, listLines, listScenes, setSetting, SETTING_KEYS, updateShow } from '../db/repo';
+import type { Character, Line, MyLinesMode, Scene, Show } from '../db/schema';
+import { audioUrl, ensureVoices, estimateCostUsd, generateAll, jobsFor, MY_LINES_OPTIONS, myLinesMode, type SpeechJob } from '../voice/generate';
 import { listLinesForShow } from '../db/repo';
 
 type Mode = 'read' | 'hide' | 'letters' | 'cue';
@@ -141,6 +141,17 @@ export function PlayerScreen({ sceneId }: { sceneId: string }) {
       const l = lines[i];
       if (l.type === 'stage_direction' || !l.characterIds.length) continue;
 
+      const mine = show ? myLinesMode(show) : 'pause';
+      if (isMine(l) && mine === 'play') {
+        // My line in my voice, no pause.
+        if (mode !== 'read') setRevealed((r) => new Set(r).add(l.id));
+        const url = await audioUrl(l.id);
+        if (url) await playClip(url, id);
+        else await sleep(400, id);
+        await sleep(250 / rate, id);
+        continue;
+      }
+
       if (isMine(l)) {
         const ms = Math.round((words(l.text) / wpm) * 60_000 * pauseFactor / rate) + 700;
         setWaitingMe({ ms, started: Date.now() });
@@ -148,10 +159,12 @@ export function PlayerScreen({ sceneId }: { sceneId: string }) {
         else await waitForTap();
         setWaitingMe(null);
         if (id !== runId.current) return;
-        if (mode !== 'read') {
-          setRevealed((r) => new Set(r).add(l.id));
-          await sleep(1200 / rate, id);
-        }
+        if (mode !== 'read') setRevealed((r) => new Set(r).add(l.id));
+        // Then hear it said, to check yourself.
+        const url = mine === 'pause-play' ? await audioUrl(l.id) : null;
+        if (url) await playClip(url, id);
+        else if (mode !== 'read') await sleep(1200 / rate, id);
+        await sleep(250 / rate, id);
         continue;
       }
 
@@ -207,7 +220,7 @@ export function PlayerScreen({ sceneId }: { sceneId: string }) {
               </>
             ) : (
             <>
-              {jobs.length} of the other characters' lines in this scene need voices
+              {jobs.length} lines in this scene need voices
               {ready ? ` (${ready} ready)` : ''}, about ${Math.max(0.01, estimateCostUsd(jobs)).toFixed(2)}.
               <div class="row" style={{ marginTop: '8px' }}>
                 <button onClick={generate}>Generate this scene</button>
@@ -273,6 +286,12 @@ export function PlayerScreen({ sceneId }: { sceneId: string }) {
           <label>My pause <select value={String(pauseFactor)} onChange={(e) => { const v = Number(e.currentTarget.value); setPauseFactor(v); saveSetting('pauseFactor', v); }}>
             {[0.8, 1, 1.2, 1.5, 2, 3].map((r) => <option value={String(r)}>{r}×</option>)}
           </select></label>
+          {show && <label>My lines <select value={myLinesMode(show)} onChange={async (e) => {
+            const s = await updateShow(show.id, { myLines: e.currentTarget.value as MyLinesMode });
+            setShow(s); const r = await jobsFor(s, lines); setJobs(r.jobs); setReady(r.ready);
+          }}>
+            {MY_LINES_OPTIONS.map((o) => <option value={o.id}>{o.label}</option>)}
+          </select></label>}
           <label class="check"><input type="checkbox" checked={autoAdvance} onChange={(e) => { setAutoAdvance(e.currentTarget.checked); saveSetting('autoAdvance', e.currentTarget.checked); }} /> Auto-continue</label>
         </div>
       </div>

@@ -29,7 +29,11 @@ export interface Show extends Stamped {
   voiceStyle?: string;
   /** Set when the user has reviewed the casting on the Voices page. */
   castingReviewedAt?: number;
+  /** What happens at my lines: a silent gap, my line played, or a gap then my line (default). */
+  myLines?: MyLinesMode;
 }
+
+export type MyLinesMode = 'pause' | 'play' | 'pause-play';
 
 export type VoiceProviderId = 'openai' | 'elevenlabs';
 

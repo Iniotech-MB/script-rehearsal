@@ -4,13 +4,13 @@ import {
 } from '../db/repo';
 import type { Character, Line, Pronunciation, Show } from '../db/schema';
 import {
-  buildJob, DEFAULT_SHOW_STYLE, ensureVoices, estimateCostUsd, generateAll, saveAudio, showJobs, synthesizeJob, type SpeechJob,
-} from '../voice/generate';
+  buildJob, DEFAULT_SHOW_STYLE, ensureVoices, estimateCostUsd, generateAll, saveAudio, showJobs, synthesizeJob, type SpeechJob, MY_LINES_OPTIONS, myLinesMode } from '../voice/generate';
 import { VOICE_NOTES, voicesFor } from '../voice/openai';
 import { applyVoicesFromImport, validateImport } from '../import/importScript';
 import { estimateRecastCost, recastFromScript, type RecastInput } from '../import/claudeImport';
 import { getSetting, SETTING_KEYS } from '../db/repo';
 import { OPENAI_TTS_MODEL } from '../voice/openai';
+import type { MyLinesMode } from '../db/schema';
 
 type Gender = NonNullable<Character['gender']>;
 const GENDERS: { id: Gender; label: string }[] = [
@@ -44,7 +44,7 @@ export function VoicesScreen({ showId }: { showId: string }) {
     for (const l of all) for (const id of l.characterIds) c.set(id, (c.get(id) ?? 0) + 1);
     setCounts(c);
     const cs = await ensureVoices(showId, c, all);
-    setChars(cs.filter((x) => !x.isMe && c.get(x.id)).sort((a, b) => (c.get(b.id) ?? 0) - (c.get(a.id) ?? 0)));
+    setChars(cs.filter((x) => c.get(x.id)).sort((a, b) => Number(b.isMe) - Number(a.isMe) || (c.get(b.id) ?? 0) - (c.get(a.id) ?? 0)));
     setProns(await listPronunciations(showId));
     if (s) setPending(await showJobs(s));
   };
@@ -182,9 +182,19 @@ export function VoicesScreen({ showId }: { showId: string }) {
           return (
             <li key={c.id} class="voicecard">
               <div class="row spread0">
-                <strong>{c.name}</strong>
+                <strong>{c.name}{c.isMe && <span class="tag">Your part</span>}</strong>
                 <span class="muted small">{counts.get(c.id) ?? 0} lines</span>
               </div>
+              {c.isMe && (
+                <label class="small muted">At my lines
+                  <select value={myLinesMode(show)} onChange={async (e) => {
+                    const s = await updateShow(show.id, { myLines: e.currentTarget.value as MyLinesMode });
+                    setShow(s); setPending(await showJobs(s));
+                  }}>
+                    {MY_LINES_OPTIONS.map((o) => <option value={o.id}>{o.label}</option>)}
+                  </select>
+                </label>
+              )}
               <div class="chips">
                 {GENDERS.map((g) => (
                   <button type="button" class={c.gender === g.id ? 'chip on' : 'chip'} onClick={() => setGender(c, g.id)}>{g.label}</button>
