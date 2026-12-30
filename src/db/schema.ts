@@ -31,7 +31,23 @@ export interface Show extends Stamped {
   castingReviewedAt?: number;
   /** What happens at my lines: a silent gap, my line played, or a gap then my line (default). */
   myLines?: MyLinesMode;
+  /** Day I want to have the book down by, 'YYYY-MM-DD'. */
+  offBookDate?: string;
+  /** Rehearsal dates with the scenes being worked on. Optional; they steer the daily plan. */
+  rehearsals?: Rehearsal[];
 }
+
+export interface Rehearsal {
+  id: ID;
+  /** Local calendar day, 'YYYY-MM-DD'. */
+  date: string;
+  /** Empty while I don't know yet what's being rehearsed. */
+  sceneIds: ID[];
+  note: string;
+}
+
+/** How a run went, in my own judgement. */
+export type Rating = 'got' | 'shaky' | 'not-yet';
 
 export type MyLinesMode = 'pause' | 'play' | 'pause-play';
 
@@ -139,7 +155,7 @@ export interface Prop extends Stamped {
   notes: string;
 }
 
-/** v2: confidence per line from speak-back results. */
+/** How well I know each of my lines. Set by rating a run; speak-back can feed it later. */
 export interface LineScore {
   lineId: ID;
   showId: ID;
@@ -148,16 +164,24 @@ export interface LineScore {
   /** 0..1 */
   confidence: number;
   nextReviewAt: Millis | null;
+  /** Spaced repetition: separate days it has gone well, and the value before today's ratings. */
+  step?: number;
+  baseStep?: number;
+  rating?: Rating;
+  /** First and latest days it was rated, 'YYYY-MM-DD'. */
+  firstOn?: string;
+  lastOn?: string;
   updatedAt: Millis;
 }
 
-/** v2: one rehearsal session. */
+/** v2: a speak-back result within a session. */
 export interface SessionResult {
   lineId: ID;
   accuracy: number;
   at: Millis;
 }
 
+/** One run of the player. */
 export interface Session {
   id: ID;
   showId: ID;
@@ -165,6 +189,10 @@ export interface Session {
   endedAt: Millis | null;
   sceneIds: ID[];
   results: SessionResult[];
+  /** 'listened' when my lines were played for me with no pause. */
+  kind?: 'rehearsed' | 'listened';
+  /** My lines that came up. */
+  lineIds?: ID[];
 }
 
 export interface SettingRecord {

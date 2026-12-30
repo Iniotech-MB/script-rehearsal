@@ -4,7 +4,7 @@
  */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-export type IdPrefix = 'sh' | 'ch' | 'sc' | 'ln' | 'pr' | 'nt' | 'pp' | 'ss';
+export type IdPrefix = 'sh' | 'ch' | 'sc' | 'ln' | 'pr' | 'nt' | 'pp' | 'ss' | 'rh';
 
 export function newId(prefix: IdPrefix, now: number = Date.now()): string {
   let time = '';

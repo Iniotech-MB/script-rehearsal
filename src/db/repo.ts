@@ -277,4 +277,6 @@ export const SETTING_KEYS = {
   speakingRateWpm: 'speakingRateWpm',
   pauseAfterCueMs: 'pauseAfterCueMs',
   playbackRate: 'playbackRate',
+  /** 'HH:MM', or '' when off. */
+  reminderTime: 'reminderTime',
 } as const;
