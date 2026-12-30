@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useRegisterSW } from 'virtual:pwa-register/preact';
 import { ShowsScreen } from './ShowsScreen';
+import { TodayScreen } from './TodayScreen';
+import { PlanScreen } from './PlanScreen';
 import { ShowScreen } from './ShowScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { SceneScreen } from './SceneScreen';
@@ -10,18 +12,20 @@ import { ImportScreen } from './ImportScreen';
 import { isNative } from '../platform';
 import { getSetting, SETTING_KEYS } from '../db/repo';
 
-/** Tiny hash router: #/ , #/show/<id> , #/scene/<id> , #/settings */
-type Route = { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'play'; id: string } | { name: 'voices'; id: string } | { name: 'settings' } | { name: 'import' };
+/** Tiny hash router: #/ (today), #/shows, #/show/<id>, #/plan/<showId>, #/play/<sceneId>[/<bitId>], #/settings … */
+type Route = { name: 'today' } | { name: 'plan'; id: string } | { name: 'shows' } | { name: 'show'; id: string } | { name: 'scene'; id: string } | { name: 'play'; id: string; bitId?: string } | { name: 'voices'; id: string } | { name: 'settings' } | { name: 'import' };
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');
   if (parts[0] === 'show' && parts[1]) return { name: 'show', id: decodeURIComponent(parts[1]) };
-  if (parts[0] === 'play' && parts[1]) return { name: 'play', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'play' && parts[1]) return { name: 'play', id: decodeURIComponent(parts[1]), ...(parts[2] ? { bitId: decodeURIComponent(parts[2]) } : {}) };
+  if (parts[0] === 'plan' && parts[1]) return { name: 'plan', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'shows') return { name: 'shows' };
   if (parts[0] === 'voices' && parts[1]) return { name: 'voices', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'scene' && parts[1]) return { name: 'scene', id: decodeURIComponent(parts[1]) };
   if (parts[0] === 'import') return { name: 'import' };
   if (parts[0] === 'settings') return { name: 'settings' };
-  return { name: 'shows' };
+  return { name: 'today' };
 }
 
 export function App() {
@@ -36,15 +40,18 @@ export function App() {
     <div class="app">
       <header class="topbar">
         <a href="#/" class="brand">Rehearse</a>
+        <a href="#/shows" class="settingslink navshows">Shows</a>
         <a href="#/settings" class="settingslink">⚙︎ Settings</a>
       </header>
       {!isNative && <UpdateBanner />}
       {route.name !== 'settings' && <MissingKeyBanner />}
       <main>
+        {route.name === 'today' && <TodayScreen />}
+        {route.name === 'plan' && <PlanScreen showId={route.id} />}
         {route.name === 'shows' && <ShowsScreen />}
         {route.name === 'show' && <ShowScreen id={route.id} />}
         {route.name === 'scene' && <SceneScreen id={route.id} />}
-        {route.name === 'play' && <PlayerScreen sceneId={route.id} />}
+        {route.name === 'play' && <PlayerScreen sceneId={route.id} bitId={route.bitId} />}
         {route.name === 'voices' && <VoicesScreen showId={route.id} />}
         {route.name === 'import' && <ImportScreen />}
         {route.name === 'settings' && <SettingsScreen />}

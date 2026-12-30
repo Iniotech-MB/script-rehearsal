@@ -98,3 +98,39 @@ a.button { text-decoration: none; }
 .linklike { color: var(--accent); text-decoration: underline; cursor: pointer; }
 button.secondaryb { background: #3a3746; color: var(--text); margin-bottom: 10px; display: block; width: 100%; }
 .tag { font-size: 0.75em; font-weight: 600; background: var(--accent, #e3a857); color: #1c1a22; border-radius: 999px; padding: 2px 8px; margin-left: 8px; vertical-align: middle; }
+.navshows { margin-left: auto; margin-right: 8px; }
+.button.secondary { background: #3a3746; color: var(--text); }
+.button.big, button.big { font-size: 1.25rem; padding: 16px 28px; width: 100%; text-align: center; }
+.linkbutton { background: none; color: var(--accent); padding: 8px 0; font-weight: 500; text-decoration: underline; }
+.hero { background: var(--panel); border-radius: 16px; padding: 20px 18px; margin-bottom: 14px; }
+.hero h1 { margin: 6px 0; }
+.quote { font-style: italic; margin: 0 0 16px; }
+.block { display: block; }
+.todaylist li > a { display: flex; gap: 12px; }
+.todaylist .isdone { opacity: 0.6; }
+.spaced { margin-top: 20px; }
+input[type='date'], input[type='time'] {
+  font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a3746; background: #14131a; color: var(--text); min-height: 46px;
+}
+.note { width: 100%; margin-top: 8px; }
+.list li.pad { padding: 10px 14px; }
+.ratecard { background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+.ratecard h2 { margin: 0 0 10px; font-size: 1.25rem; }
+.rates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rates button { padding: 16px 4px; }
+.rate-got, .lv-solid { background: #7fb069; }
+.lv-learning { background: #c5cf6a; }
+.rate-shaky, .lv-shaky { background: #e0a458; }
+.rate-no, .lv-not-yet { background: #d9705f; }
+.lv-new { background: #4a4658; }
+.bitbar { display: flex; gap: 3px; margin: 8px 0 2px; }
+.bitbar span { flex: 1; height: 8px; border-radius: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.ln.skipped { opacity: 0.45; }
+.controls .ratecard .row { justify-content: flex-start; }
+.roundline { gap: 12px; flex-wrap: nowrap; }
+.roundline .linkbutton { flex-shrink: 0; }
+.day { display: inline-block; }
+.day::first-letter { text-transform: uppercase; }
+.stack label.check { display: flex; }

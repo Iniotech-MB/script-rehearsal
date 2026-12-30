@@ -26,6 +26,8 @@ The deployed app is just the empty app shell, so hosting it does not publish any
 - `src/db/repo.ts`: create, read and update functions used by the UI
 - `src/db/backup.ts`: JSON export and import (the API key is never exported)
 - `src/lib/hash.ts`: text hashing, pronunciation fixes, audio cache keys
+- `src/plan/`: the daily plan: splits my part into bits, schedules them, stores progress
+- `src/reminders.ts`: optional daily phone reminder
 - `src/ui/`: Preact screens
 
 ## Android app (APK)

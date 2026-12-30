@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   appName: 'Rehearse',
   webDir: 'dist',
   server: { androidScheme: 'https', hostname: 'localhost' },
+  plugins: { LocalNotifications: { smallIcon: 'ic_stat_rehearse', iconColor: '#e0a458' } },
   android: { webContentsDebuggingEnabled: false },
 };
 
