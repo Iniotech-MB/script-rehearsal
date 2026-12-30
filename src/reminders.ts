@@ -1,7 +1,8 @@
 import { getSetting, setSetting, SETTING_KEYS } from './db/repo';
 import { addDays, dayStart, todayDay } from './lib/dates';
 import { isNative } from './platform';
-import { bitMinutes, bitName } from './plan/bits';
+import { bitName } from './plan/bits';
+import { itemMinutes } from './plan/schedule';
 import { loadAllPlans } from './plan/store';
 
 /**
@@ -38,11 +39,11 @@ async function sync(): Promise<void> {
   await LocalNotifications.cancel({ notifications: Array.from({ length: DAYS }, (_, i) => ({ id: FIRST_ID + i })) });
   const time = await getSetting(SETTING_KEYS.reminderTime, '');
   if (!time) return;
-  const plans = await loadAllPlans();
+  const plans = (await loadAllPlans()).filter((p) => p.show.planSetAt);
   if (!plans.length) return;
   const [h, m] = time.split(':').map(Number);
   const today = todayDay();
-  const todo = plans.flatMap((p) => p.plan.todo);
+  const todo = plans.flatMap((p) => p.todo);
   const notifications = [];
   for (let i = 0; i < DAYS; i++) {
     if (i === 0 && !todo.length) continue; // today is done
@@ -54,8 +55,8 @@ async function sync(): Promise<void> {
       id: FIRST_ID + i,
       title: 'Your lines for today',
       body: i === 0 && first
-        ? `${bitName(first.bit)}. About ${bitMinutes(first.bit, first.isNew)} min.`
-        : 'Today’s bit is ready. Just press play.',
+        ? `Starts with ${bitName(first.bit)}. About ${itemMinutes(...todo)} min.`
+        : 'Today’s part is ready. Just press play.',
       schedule: { at, allowWhileIdle: true },
       // Exact alarms need a special Android permission; a few minutes either way is fine.
       isExactNotification: false,

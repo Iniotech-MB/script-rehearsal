@@ -33,6 +33,14 @@ export interface Show extends Stamped {
   myLines?: MyLinesMode;
   /** Day I want to have the book down by, 'YYYY-MM-DD'. */
   offBookDate?: string;
+  /** Set once the daily plan is set up; empty means no plan for this show. */
+  planSetAt?: number;
+  /** Roughly how long a day's practice should take. Default 15. */
+  dailyMinutes?: number;
+  /** Leave songs out of the daily plan. */
+  planSkipsSongs?: boolean;
+  /** Scenes I've already worked on: the plan checks how well I know them before teaching them. */
+  workedSceneIds?: ID[];
   /** Rehearsal dates with the scenes being worked on. Optional; they steer the daily plan. */
   rehearsals?: Rehearsal[];
 }

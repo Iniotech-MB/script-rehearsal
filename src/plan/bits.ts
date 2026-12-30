@@ -32,9 +32,9 @@ const MAX_GAP = 10;
 const LEAD_IN = 2;
 
 export const countWords = (t: string) => t.split(/\s+/).filter(Boolean).length;
-const isSpoken = (l: Line) => l.type !== 'stage_direction' && l.characterIds.length > 0;
 
-export function bitsForScene(scene: Scene, lines: Line[], mine: Set<string>): Bit[] {
+export function bitsForScene(scene: Scene, lines: Line[], mine: Set<string>, includeSongs = true): Bit[] {
+  const isSpoken = (l: Line) => l.type !== 'stage_direction' && l.characterIds.length > 0 && (includeSongs || l.type !== 'song');
   const isMine = (l: Line) => isSpoken(l) && l.characterIds.some((c) => mine.has(c));
   type Group = { idx: number[]; words: number; gapBefore: boolean };
   const groups: Group[] = [];
@@ -77,10 +77,8 @@ export function bitsForScene(scene: Scene, lines: Line[], mine: Set<string>): Bi
   });
 }
 
-/** Rough minutes for one session: my words are paused for and then played, new bits run twice. */
-export function bitMinutes(b: Bit, isNew: boolean, wpm = 150): number {
-  return Math.max(1, Math.round(((b.otherWords + b.myWords * 2.2) / wpm) * (isNew ? 2 : 1)));
-}
+/** Minutes for one run through: my words are paused for and then played. */
+export const runMinutes = (b: Bit, wpm = 150): number => (b.otherWords + b.myWords * 2.2) / wpm;
 
 export const shortScene = (s: Scene) => s.title.split(':')[0];
 export const bitName = (b: Bit) => `${shortScene(b.scene)}${b.of > 1 ? `, part ${b.number} of ${b.of}` : ''}`;

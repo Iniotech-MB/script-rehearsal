@@ -2,6 +2,10 @@ import { useEffect, useState } from 'preact/hooks';
 import { addCharacter, deleteShow, getShow, listCharacters, listScenes, setMyCharacters } from '../db/repo';
 import { getDB } from '../db/db';
 import { importPickedFile } from './importFile';
+import { lastPlayed, loadPlan } from '../plan/store';
+import { toDay, dayLabel } from '../lib/dates';
+import { BitBar, BitLegend } from './BitBar';
+import type { BitState } from '../plan/schedule';
 import type { Character, Scene, Show } from '../db/schema';
 
 /** Show page: scenes (for review), characters and the "my character" choice. Voices and rehearsal come next. */
@@ -12,6 +16,9 @@ export function ShowScreen({ id }: { id: string }) {
   const [name, setName] = useState('');
   const [status, setStatus] = useState('');
   const [stats, setStats] = useState<Record<string, { lines: number; flagged: number; mine: number }>>({});
+
+  const [bits, setBits] = useState<BitState[]>([]);
+  const [played, setPlayed] = useState<Awaited<ReturnType<typeof lastPlayed>>>(new Map());
 
   const refresh = async () => {
     setShow((await getShow(id)) ?? null);
@@ -28,11 +35,13 @@ export function ShowScreen({ id }: { id: string }) {
       if (l.characterIds.some((c) => mine.has(c))) st.mine++;
     }
     setStats(next);
+    setBits((await loadPlan(id))?.states ?? []);
+    setPlayed(await lastPlayed(id));
   };
   useEffect(() => { void refresh(); }, [id]);
 
   if (show === undefined) return <p class="muted">Loading…</p>;
-  if (show === null) return <p>Show not found. <a href="#/">Back</a></p>;
+  if (show === null) return <p>Show not found. <a href="#/shows">Back</a></p>;
 
   const toggleMe = async (c: Character) => {
     const mine = new Set(show.myCharacterIds);
@@ -52,7 +61,7 @@ export function ShowScreen({ id }: { id: string }) {
   const remove = async () => {
     if (!confirm(`Delete "${show.title}" and all its lines, notes and audio?`)) return;
     await deleteShow(show.id);
-    location.hash = '#/';
+    location.hash = '#/shows';
   };
 
   return (
@@ -62,6 +71,7 @@ export function ShowScreen({ id }: { id: string }) {
 
       {scenes.length > 0 && (
         <div class="row">
+          {bits.length > 0 && <a class="button" href={`#/plan/${encodeURIComponent(show.id)}`}>📅 Daily plan</a>}
           <a class="button" href={`#/voices/${encodeURIComponent(show.id)}`}>🎙 Casting (voices)</a>
         </div>
       )}
@@ -89,7 +99,9 @@ export function ShowScreen({ id }: { id: string }) {
                   ▶ {s.title}
                   <div class="muted small">
                     {st?.lines ?? 0} lines{st?.mine ? ` · ${st.mine} mine` : ''}{st?.flagged ? ` · ⚠ ${st.flagged} to check` : ''}
+                    {played.has(s.id) ? ` · ${played.get(s.id)!.kind} ${dayLabel(toDay(played.get(s.id)!.at))}` : ''}
                   </div>
+                  <BitBar states={bits.filter((b) => b.bit.scene.id === s.id)} />
                 </a>
                 <a class="edit" href={`#/scene/${encodeURIComponent(s.id)}`}>Edit</a>
               </li>
@@ -97,6 +109,8 @@ export function ShowScreen({ id }: { id: string }) {
           })}
         </ul>
       )}
+
+      {bits.length > 0 && <BitLegend />}
 
       <h2>Characters</h2>
       <p class="muted">{chars.length ? 'Tick the parts you play.' : 'Characters appear here once the script is imported.'}</p>
